@@ -1,0 +1,22 @@
+# Status
+
+_Last updated: November 2026 (initial build)._
+
+## Done
+- Validated models: selection MILP, schedule MILP, pricing, decision tree and criteria, newsvendor reserve, Monte Carlo hiring comparison (see MODELS.md).
+- Domain: fictional seed (owner + 3 staff, 8 active engagements, 14 prospect options, 10 completed engagements for Performance), workflow state machine, reminders with cooldown/cap/idempotency, CSV import with preview, scenarios.
+- App: sign-in per person; Today with My work / Team; Clients (table, drawer, quick add, import, bulk, export); Plan (optimizer, explanations, baseline, scenarios, approval) with Pricing, Screening, Reserve and Hiring views; Work (task list, schedule proposal and approval, task actions, review loop); client portal; Performance; Settings (team, templates with versions, assumptions, reminders, model and validation, audit log, data).
+- Light and dark themes, phone layouts without horizontal scroll, reduced motion, keyboard-operable editable cells.
+
+## Tests (run on this build)
+- `npm run check`: 101 passed (models, domain workflow, accounts and views, CSV, WCAG contrast for 17 pairs in both themes).
+- `npm run e2e` against `npm run preview`: 31 passed, 0 failed. Covers sign-in, owner team view, plan run and known result ($30,572, +$925 vs first come), stale on edit, scenario isolation, apply plan, signing, client submission, no fees or other clients in the portal, cross-client denial, staff My work vs Team, lead review unlocks the next step, schedule proposal and approval, stale plan after changes, reset, all P1 views, no page errors.
+
+## Known gaps and next steps
+1. Real authentication and shared server data (pilot; see SECURITY.md).
+2. Calendar-level scheduling (time slots, meetings) and replanning on a time trigger.
+3. Pricing and screening inputs are per-session and not yet saved to the workspace.
+4. Pipeline conversion rates need real history.
+5. Accessibility: automated axe audit not yet run; manual keyboard checks done on main flows.
+6. Owner to confirm: skills per person, which steps need owner sign-off, eligibility rules, template steps and effort.
+7. Presentation assets: screenshots and an appendix built from MODELS.md.

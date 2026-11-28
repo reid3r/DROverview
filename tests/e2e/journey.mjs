@@ -1,0 +1,203 @@
+/**
+ * End-to-end journey against a running build (npm run build && npm run preview).
+ * Usage: node tests/e2e/journey.mjs [baseUrl] [screenshotDir]
+ * Uses the Playwright library (no test runner). Exits non-zero on the first failed check.
+ */
+import { createRequire } from "node:module";
+import { execSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+
+const require = createRequire(import.meta.url);
+let playwright;
+try {
+  playwright = require("playwright");
+} catch {
+  playwright = require(`${execSync("npm root -g").toString().trim()}/playwright`);
+}
+const BASE = process.argv[2] ?? "http://localhost:4173/";
+const SHOTS = process.argv[3] ?? "test-results/e2e";
+mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+function check(name, cond, detail = "") {
+  results.push({ name, ok: !!cond, detail });
+  console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  if (!cond) {
+    process.exitCode = 1;
+  }
+}
+
+const browser = await playwright.chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 } });
+const page = await ctx.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+/** Sign out of whatever account is active, then sign in as the named account. */
+async function role(label) {
+  const name = label.replace(/ \((owner|staff|client)\)$/, "");
+  const menu = page.locator("button[aria-haspopup='menu']");
+  const portalOut = page.getByRole("button", { name: "Sign out" }).first();
+  if (await menu.isVisible().catch(() => false)) {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Sign out" }).click();
+  } else if (await portalOut.isVisible().catch(() => false)) {
+    await portalOut.click();
+  }
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  await page.getByRole("button", { name: `Sign in as ${label.endsWith("(client)") ? "client " : ""}${name}`, exact: true }).click();
+  await page.waitForTimeout(150);
+}
+
+try {
+  // Fresh demo
+  await page.goto(`${BASE}#/today`);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
+  check("Signed-out visitors see the sign-in screen", true);
+  await role("Avery Morgan (owner)");
+  let t0 = Date.now();
+  await page.getByRole("heading", { name: "Team today" }).waitFor();
+  check("Owner lands on the team overview", true, `${Date.now() - t0} ms`);
+  check("Today lists the pending client review", await page.getByText("Review Brennan & Vale LLC").isVisible());
+
+  // 1. Plan: run optimizer and check the known demo answer
+  await page.goto(`${BASE}#/plan`);
+  t0 = Date.now();
+  await page.getByRole("button", { name: "Run plan" }).click();
+  await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
+  const planMs = Date.now() - t0;
+  check("Plan runs in the browser", true, `${planMs} ms including worker start`);
+  check("Plan objective matches the validated domain result", await page.getByText("$30,572").first().isVisible());
+  check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
+  check("Limiting resource explained", await page.getByText(/Avery Morgan's time/).isVisible());
+  await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
+
+  // 2. Edit an input and see the result go stale
+  await page.getByRole("button", { name: /Fee for Grace Wu/ }).click();
+  await page.getByRole("textbox", { name: /Fee for Grace Wu/ }).fill("2600");
+  await page.keyboard.press("Enter");
+  check("Editing an input marks the plan stale", await page.getByText(/Inputs changed since the last run/).isVisible());
+  await page.getByRole("button", { name: "Run plan" }).click();
+  await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
+  check("Rerun after edit gives a current plan", await page.getByText(/^Current\. Proven optimal/).isVisible());
+
+  // 3. Scenario: copy, reduce owner hours, run, compare; live data untouched
+  await page.getByRole("button", { name: "Copy as scenario" }).click();
+  await page.getByRole("textbox", { name: "Scenario name" }).fill("Owner at 30 h");
+  await page.getByRole("button", { name: "Save copy" }).click();
+  await page.getByRole("button", { name: /Avery Morgan weekly hours/ }).click();
+  await page.getByRole("textbox", { name: /Avery Morgan weekly hours/ }).fill("30");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Run plan" }).click();
+  await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
+  const compareRows = await page.locator("table:has-text('Compare') tbody tr, .card:has(h2:text('Compare scenarios')) tbody tr").count();
+  check("Scenario comparison lists live and scenario", compareRows >= 2, `${compareRows} rows`);
+  await page.screenshot({ path: `${SHOTS}/02-scenario.png`, fullPage: true });
+  await page.locator("#scenario").selectOption({ label: "Live data" });
+  check("Live data still has original owner hours", await page.getByRole("button", { name: /Avery Morgan weekly hours: 50 h\/week/ }).isVisible());
+
+  // 4. Apply the approved plan (live)
+  const applyBtn = page.getByRole("button", { name: /Move \d+ approved prospects? to proposal/ });
+  check("Apply button available on live data with a current run", await applyBtn.isVisible());
+  await applyBtn.click();
+  await page.getByText(/Moved \d+ to proposal/).waitFor();
+  check("Approved prospects moved to proposal", true);
+
+  // 5. Clients: mark a proposal signed
+  await page.goto(`${BASE}#/clients`);
+  await page.getByText("Lindqvist Architects").click();
+  await page.getByRole("button", { name: "Client signed: start work" }).click();
+  await page.getByText(/Signed\. Work and client requests are now open/).waitFor();
+  check("Proposal can be marked signed", true);
+  await page.screenshot({ path: `${SHOTS}/03-client-drawer.png` });
+  await page.keyboard.press("Escape");
+
+  // 6. Client portal: Daniel Ruiz submits a document
+  await role("Daniel Ruiz (client)");
+  await page.getByRole("heading", { name: /Hi Daniel/ }).waitFor();
+  check("Client sees what they owe", await page.getByText("We need one thing from you.").isVisible());
+  const portalText = await page.locator("body").innerText();
+  check("Portal shows no internal fees", !/\$\d/.test(portalText));
+  check("Portal shows no other clients", !portalText.includes("Hollis") && !portalText.includes("Okafor"));
+  await page.locator("select[id^='f-']").selectOption("W-2_2025_sample.pdf");
+  await page.getByRole("button", { name: "Send file" }).click();
+  await page.getByText("Received, being reviewed").waitFor();
+  check("Client submission enters review (not auto-approved)", true);
+
+  // Mobile portal screenshot
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.screenshot({ path: `${SHOTS}/04-portal-mobile.png`, fullPage: true });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  check("Portal has no horizontal scroll on a phone", !overflow);
+  // Cross-client access: a client cannot open another client's portal
+  await page.goto(`${BASE}#/portal/cl-hollis`);
+  await page.waitForTimeout(300);
+  const after = await page.locator("body").innerText();
+  check("Client cannot view another client's portal", after.includes("do not have access") && !after.includes("Hollis"));
+  await page.setViewportSize({ width: 1440, height: 950 });
+
+  // 7. Staff (Marcus, the lead) reviews and accepts; the next step unlocks
+  await role("Marcus Lee (staff)");
+  await page.getByRole("heading", { name: "My day" }).waitFor();
+  check("Staff land on their own work", true);
+  const myText = await page.locator("main").innerText();
+  check("My day excludes other people's reviews", !myText.includes("Review Brennan"));
+  await page.getByRole("button", { name: "Team", exact: true }).click();
+  await page.getByRole("heading", { name: "Team today" }).waitFor();
+  check("Staff can switch to the team overview", await page.getByText("Review Brennan & Vale LLC").isVisible());
+  await page.getByRole("button", { name: "My work" }).click();
+  await page.getByText("Review Daniel Ruiz: Upload tax documents").click();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await page.getByText("Accepted. The next step is now ready.").waitFor();
+  await page.keyboard.press("Escape");
+  await page.goto(`${BASE}#/work`);
+  await page.getByRole("button", { name: /All open/ }).click();
+  const readyNow = await page.locator("tr:has-text('Prepare return'):has-text('Daniel Ruiz')").count();
+  check("Accepting the submission unlocked Prepare return", readyNow === 1);
+  check("Staff navigation hides Plan", (await page.locator(".sidebar a[href='#/plan']").count()) === 0);
+
+  // 8. Manager proposes and approves a schedule
+  await role("Avery Morgan (owner)");
+  await page.goto(`${BASE}#/work/schedule`);
+  t0 = Date.now();
+  await page.getByRole("button", { name: /Propose schedule/ }).click();
+  await page.locator(".sched").waitFor({ timeout: 30000 });
+  check("Schedule proposed", true, `${Date.now() - t0} ms`);
+  await page.screenshot({ path: `${SHOTS}/05-schedule.png`, fullPage: true });
+  await page.getByRole("button", { name: "Approve schedule" }).click();
+  await page.getByText(/Approved \d+ assignments/).waitFor();
+  check("Schedule approved", true);
+
+  // 9. Plan shows stale after workflow changes, never a silent old result
+  await page.goto(`${BASE}#/plan`);
+  const stale = (await page.getByText(/Inputs changed since the last run/).count()) + (await page.getByText(/No plan yet/).count());
+  check("Old plan is flagged as stale after real changes", stale > 0);
+
+  // 10. Reset
+  await page.locator("button[aria-haspopup='menu']").click();
+  await page.getByRole("menuitem", { name: "Reset demo data" }).click();
+  await page.getByText("Demo reset to the original fictional data.").waitFor();
+  await page.goto(`${BASE}#/today`);
+  check("Reset restores seed", await page.getByText("Review Brennan & Vale LLC").isVisible());
+
+  // 11. Other screens render without errors
+  for (const r of ["plan/pricing", "plan/screening", "plan/reserve", "plan/hiring", "performance", "settings/team", "settings/templates", "settings/model"]) {
+    await page.goto(`${BASE}#/${r}`);
+    await page.waitForTimeout(250);
+  }
+  await page.goto(`${BASE}#/plan/hiring`);
+  await page.getByRole("button", { name: "Run simulation" }).click();
+  await page.getByText(/trials, seed/).waitFor({ timeout: 20000 });
+  check("Hiring simulation runs", true);
+  check("No page errors during the journey", errors.length === 0, errors.slice(0, 3).join(" | "));
+} catch (e) {
+  check("Journey completed without exceptions", false, e.message.split("\n")[0]);
+  await page.screenshot({ path: `${SHOTS}/failure.png`, fullPage: true });
+} finally {
+  await browser.close();
+  const failed = results.filter((r) => !r.ok).length;
+  console.log(`\n${results.length - failed} passed, ${failed} failed`);
+}

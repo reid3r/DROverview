@@ -161,6 +161,8 @@ interface BuildOpts {
   minimizeHours?: boolean;
   /** Exclude this exact optional selection (no-good cut). */
   excludeSelection?: Set<string>;
+  /** With the selection fixed: place hours on the least costly qualified people (all work, including commitments). */
+  placeByCost?: boolean;
 }
 
 function build(input: SelectionInput, opts: BuildOpts = {}): Built {
@@ -267,7 +269,10 @@ function build(input: SelectionInput, opts: BuildOpts = {}): Built {
   }
 
   let model: Model;
-  if (opts.slackMode) {
+  if (opts.placeByCost) {
+    const t: Term[] = zVars.map((z) => ({ v: z.name, c: input.resources.find((r) => r.id === z.res)?.costPerHour ?? 0 }));
+    model = { sense: "min", objective: t, variables, constraints };
+  } else if (opts.slackMode) {
     model = { sense: "min", objective: objTerms, variables, constraints };
   } else if (opts.minimizeHours) {
     const t: Term[] = [];
@@ -423,7 +428,7 @@ export async function solveSelection(
     // Phase 3: with the tie-broken selection fixed, place hours at the best (cheapest) allocation.
     const chosen = new Set(selectedFrom(b2, r2.values, input));
     const fixOut = new Set(input.candidates.filter((c) => !c.committed && !chosen.has(c.id)).map((c) => c.id));
-    const b3 = build(input, { fixIn: chosen, fixOut });
+    const b3 = build(input, { fixIn: chosen, fixOut, placeByCost: true });
     const r3 = await solver.solve(b3.model, so);
     solves++;
     if (r3.status === "optimal") final = { b: b3, r: r3 };

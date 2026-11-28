@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "e2e": "node tests/e2e/journey.mjs http://localhost:4173/ test-results/e2e",
+    "check": "tsc && vitest run"
   },
   "repository": {
     "type": "git",
