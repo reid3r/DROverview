@@ -12,6 +12,10 @@ _Last updated: November 2026 (initial build)._
 - `npm run check`: 101 passed (models, domain workflow, accounts and views, CSV, WCAG contrast for 17 pairs in both themes).
 - `npm run e2e` against `npm run preview`: 31 passed, 0 failed. Covers sign-in, owner team view, plan run and known result ($30,572, +$925 vs first come), stale on edit, scenario isolation, apply plan, signing, client submission, no fees or other clients in the portal, cross-client denial, staff My work vs Team, lead review unlocks the next step, schedule proposal and approval, stale plan after changes, reset, all P1 views, no page errors.
 
+## Hosting
+- Private share link (claude.ai artifact): built with `npm run build:share` from `dist-artifact/`. Private to the owner until shared from its Share menu with named people. File exports are hidden in this build because the host blocks downloads. Not yet verified in the hosted frame: that the solver worker and WebAssembly load there.
+- GitHub Pages is not used: a Pages site is public even from a private repository on standard plans.
+
 ## Known gaps and next steps
 1. Real authentication and shared server data (pilot; see SECURITY.md).
 2. Calendar-level scheduling (time slots, meetings) and replanning on a time trigger.

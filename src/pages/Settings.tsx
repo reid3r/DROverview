@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { act, useStore, resetDemo, exportWorkspace } from "../app/store";
-import { EditableNumber, money, hours, pct, Callout } from "../ui/components";
+import { EditableNumber, money, hours, pct, Callout, CAN_DOWNLOAD } from "../ui/components";
 import { SOURCE_LABEL } from "../domain/labels";
 import { WorkflowError, audit, templateTotalMinutes } from "../domain/workflow";
 import type { Employee, EngagementTemplate, Workspace } from "../domain/types";
@@ -285,7 +285,7 @@ function DataSection() {
       <h2>Demo data</h2>
       <p className="small">Everything is stored only in this browser. No data leaves your device, and the demo has no accounts. Do not enter real client information.</p>
       <div className="row">
-        <button className="btn" onClick={download}>Export as JSON</button>
+        {CAN_DOWNLOAD && <button className="btn" onClick={download}>Export as JSON</button>}
         <button className="btn danger" onClick={() => resetDemo()}>Reset demo data</button>
       </div>
       <p className="hint">A pilot with real clients needs sign-in, server-side permissions for every record, encrypted document storage, backups and an independent security and professional review first. See the project documentation.</p>

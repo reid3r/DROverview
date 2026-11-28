@@ -6,7 +6,7 @@ import { currentRun, selectionHash } from "../app/planActions";
 import { templateTotalMinutes, scaledMinutes } from "../domain/workflow";
 import { STAGE_LABEL, SERVICE_LABEL, TASK_STATE_LABEL, stateClass, SOURCE_LABEL } from "../domain/labels";
 import { fmtDate, relDay } from "../domain/dates";
-import { Drawer, EditableNumber, Icon, money, hours, pct, go, SortHeader, Callout, Empty } from "../ui/components";
+import { Drawer, EditableNumber, Icon, money, hours, pct, go, SortHeader, Callout, Empty, CAN_DOWNLOAD } from "../ui/components";
 import type { Engagement, Workspace, EngagementStage } from "../domain/types";
 import { parseCsv, mapImportRows, type ImportRow } from "../domain/csvImport";
 
@@ -143,9 +143,7 @@ export function ClientsPage({ route }: { route: string[] }) {
               <button className="btn sm" onClick={() => bulk("deferred")}>Defer</button>
             </>
           )}
-          <button className="btn sm ghost" onClick={exportCsv}>
-            <Icon name="download" size={16} /> Export
-          </button>
+          {CAN_DOWNLOAD && (<button className="btn sm ghost" onClick={exportCsv}><Icon name="download" size={16} /> Export</button>)}
         </div>
         <div className="table-wrap">
           <table className="table">

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dismissToast, undo, useStore } from "../app/store";
 
+/** False in hosts that block file downloads (the hosted share build sets VITE_NO_DOWNLOADS=1). */
+export const CAN_DOWNLOAD = import.meta.env.VITE_NO_DOWNLOADS !== "1";
+
 /* ---------- Formatting ---------- */
 export const money = (n: number | null | undefined, opts: { sign?: boolean } = {}) => {
   if (n === null || n === undefined || !Number.isFinite(n)) return "Unknown";

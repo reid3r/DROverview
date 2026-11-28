@@ -13,3 +13,4 @@ private/
 *.docx
 *_private*
 .DS_Store
+dist-artifact/

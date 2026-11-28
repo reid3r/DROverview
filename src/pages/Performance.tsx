@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useStore } from "../app/store";
 import { daysBetween, addDays } from "../domain/dates";
-import { money, hours, pct, Callout, Seg } from "../ui/components";
+import { money, hours, pct, Callout, Seg, CAN_DOWNLOAD } from "../ui/components";
 import type { Workspace, Task } from "../domain/types";
 
 const MIN_N = 3;
@@ -102,7 +102,7 @@ export function PerformancePage() {
         </div>
         <div className="spacer" />
         <Seg label="Completed in the last" value={range} onChange={setRange} options={[{ value: "30", label: "30 days" }, { value: "60", label: "60 days" }, { value: "120", label: "120 days" }]} />
-        <button className="btn" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
+        {CAN_DOWNLOAD && <button className="btn" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>}
       </div>
       <Callout kind="warning">Demo history: these completed engagements are fictional, generated to show how the view works. With real use, figures come from time logged and status changes.</Callout>
       <div style={{ height: 16 }} />
