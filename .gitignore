@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+# Private reference material: never commit (interview, transcripts, course files, private spec)
+private/
+*.pdf
+*.pptx
+*.docx
+*_private*
+.DS_Store
