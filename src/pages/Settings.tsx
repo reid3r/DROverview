@@ -23,7 +23,7 @@ export function SettingsPage({ route }: { route: string[] }) {
       <div className="page-head">
         <div>
           <h1>Settings</h1>
-          <p>Team, templates and assumptions that every model reads. Most values can also be edited where you use them.</p>
+          
         </div>
       </div>
       <nav className="subnav" aria-label="Settings sections">
@@ -111,9 +111,6 @@ function Team() {
           </tbody>
         </table>
       </div>
-      <div className="drawer-foot">
-        <span className="small muted">Client-work share is the part of paid time available for client work (the rest is admin, training, running the firm). Loaded cost is salary plus benefits per hour; it is used only when you choose to subtract labor cost, and in pricing. All figures are fictional.</span>
-      </div>
     </div>
   );
 }
@@ -145,7 +142,7 @@ function Templates() {
           <div className="card-pad row wrap">
             <div style={{ flex: 1 }}>
               <h2>{tpl.name}</h2>
-              <p className="small muted">{tpl.description} Default fee {money(tpl.defaultFee)} · {SOURCE_LABEL[tpl.source]}.</p>
+              <p className="small muted">Default fee {money(tpl.defaultFee)}</p>
             </div>
             <button className="btn" onClick={() => clone(tpl)}>Copy template</button>
           </div>
@@ -187,9 +184,6 @@ function Templates() {
               ))}
             </tbody>
           </table>
-          <div className="drawer-foot">
-            <span className="small muted">When you change an engagement's total hours, steps marked "Scales" grow or shrink proportionally and fixed steps stay as they are. Templates are fictional starting points; they do not describe a real firm's process.</span>
-          </div>
         </div>
       )}
     </div>
@@ -220,9 +214,6 @@ function Assumptions() {
           ))}
         </tbody>
       </table>
-      <div className="drawer-foot">
-        <span className="small muted">Every number a model uses is editable where it is used (fees, hours, chances, capacity). Values marked for the owner to confirm are context only and are never applied automatically to fees or recommendations.</span>
-      </div>
     </div>
   );
 }
@@ -234,7 +225,7 @@ function Reminders() {
   return (
     <div className="card card-pad stack" style={{ maxWidth: 640 }}>
       <h2>Client reminders</h2>
-      <p className="small muted">Reminders are event-driven: only for open client requests, never daily, and they stop when the client responds. In the demo they are logged as simulated messages and nothing is sent.</p>
+      
       <dl className="kv" style={{ gridTemplateColumns: "1fr auto" }}>
         <dt>First reminder after</dt>
         <dd><EditableNumber label="First reminder after working days" value={r.firstAfterDays} min={1} max={30} format={(v) => `${v} working days`} onCommit={(v) => v !== null && upd({ firstAfterDays: Math.round(v) })} /></dd>
@@ -283,12 +274,12 @@ function DataSection() {
   return (
     <div className="card card-pad stack" style={{ maxWidth: 640 }}>
       <h2>Demo data</h2>
-      <p className="small">Everything is stored only in this browser. No data leaves your device, and the demo has no accounts. Do not enter real client information.</p>
+      <p className="small muted">Stored in this browser only.</p>
       <div className="row">
         {CAN_DOWNLOAD && <button className="btn" onClick={download}>Export as JSON</button>}
         <button className="btn danger" onClick={() => resetDemo()}>Reset demo data</button>
       </div>
-      <p className="hint">A pilot with real clients needs sign-in, server-side permissions for every record, encrypted document storage, backups and an independent security and professional review first. See the project documentation.</p>
+      
     </div>
   );
 }

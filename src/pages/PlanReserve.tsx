@@ -36,9 +36,7 @@ export function ReserveView() {
       <div className="card card-pad stack-lg">
         <div>
           <h2>How many owner hours to hold for late advisory requests?</h2>
-          <p className="small muted">
-            A newsvendor model over the {view.plan.horizonWeeks}-week horizon. Holding too few hours means turning away valuable advisory work; holding too many leaves time that is only partly put to other use.
-          </p>
+          
         </div>
         {errs.length > 0 && <Callout kind="danger">{errs.join(" ")}</Callout>}
         {res && (
@@ -85,15 +83,13 @@ export function ReserveView() {
                 <span>{available} h</span>
               </div>
             </div>
-            <p className="hint">
-              Exact: every whole-hour reserve from 0 to {available} was evaluated. Cross-check: critical ratio Cu ÷ (Cu + Co) = {res.criticalRatio !== null ? res.criticalRatio.toFixed(2) : "n/a"}, which points to {res.criticalRatioQ !== null ? hours(res.criticalRatioQ, 0) : "n/a"}. Reserved hours are not assignments; the plan's reserve setting is separate and you can match it on the Engagements view.
-            </p>
+            
           </>
         )}
       </div>
       <div className="card card-pad stack">
         <h2>Assumptions</h2>
-        <p className="hint">Late advisory demand on the owner in this horizon. Fictional starting values.</p>
+        
         <table className="table">
           <thead>
             <tr>
@@ -127,7 +123,6 @@ export function ReserveView() {
           <dt>Owner hours available</dt>
           <dd className="num">{hours(available, 0)}</dd>
         </dl>
-        <p className="hint">Co should be net of redeployment: if an unused hour still goes to other client work, it costs little. Hours are treated as interchangeable within the owner's time; the reserve cannot exceed what is available.</p>
       </div>
     </div>
   );

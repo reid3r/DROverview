@@ -63,7 +63,6 @@ export function PricingView() {
         </div>
         <div>
           <h2>Long-run cost of {client?.name}</h2>
-          <p className="small muted">Fully loaded: staff time at loaded rates (salary plus benefits), direct expenses and allocated overhead. Use it to set fee floors, not to decide whether to take on work this month.</p>
         </div>
         <table className="table">
           <thead>
@@ -131,7 +130,7 @@ export function PricingView() {
           )}
         </div>
         {floorErr && <p className="error-text">{floorErr}</p>}
-        <p className="hint">Floor = full cost ÷ (1 − target margin). Overhead per hour = your overhead pool ÷ productive hours; the demo value is fictional.</p>
+        <p className="hint">Floor = full cost ÷ (1 − margin)</p>
       </div>
 
       <div className="stack-lg">
@@ -148,14 +147,11 @@ export function PricingView() {
                 {money(fv.fullyLoadedProfit)} <span className="muted small">fee − full cost</span>
               </dd>
             </dl>
-            <p className="small muted">
-              The plan uses contribution, because salaried time is already paid for this month and its real limit is hours, which the optimizer handles directly. Fully loaded profit is for setting prices over the long run. The difference ({money(fv.contribution - fv.fullyLoadedProfit)}) is labor plus overhead.
-            </p>
+            
           </div>
         )}
         <div className="card card-pad stack">
           <h2>Compare fee options</h2>
-          <p className="small muted">Your assumptions about how likely the client is to accept each fee. This is a sensitivity check, not a price the data proves is optimal.</p>
           <table className="table">
             <thead>
               <tr>
@@ -183,7 +179,6 @@ export function PricingView() {
           <p className="small">
             With these assumptions, <strong>{bestAlt.label.toLowerCase()}</strong> has the highest expected contribution. Options below the {floor !== null ? money(floor) : ""} floor lose money over the long run.
           </p>
-          <p className="hint">Fee structures must still follow your professional and regulatory requirements. The tool does not propose contingent fees or promise tax savings.</p>
         </div>
       </div>
     </div>

@@ -72,7 +72,6 @@ export function ScreeningView() {
       <div className="card card-pad stack-lg">
         <div>
           <h2>How should a new inquiry be handled?</h2>
-          <p className="small muted">A decision tree for one type of prospect. The firm already screens with a questionnaire; this compares routes for an inquiry like this one. Every number is your assumption.</p>
         </div>
         {errs.length > 0 && <Callout kind="danger">{errs.join(" ")}</Callout>}
         {rolled && root && (
@@ -87,9 +86,7 @@ export function ScreeningView() {
         )}
         <div>
           <h3 style={{ marginBottom: 6 }}>If you do not trust the probabilities</h3>
-          <p className="small muted" style={{ marginBottom: 8 }}>
-            Compare routes on the two outcomes alone (fit or not a fit), assuming the screen correctly passes a good fit.
-          </p>
+          
           <table className="table">
             <thead>
               <tr>
@@ -120,7 +117,7 @@ export function ScreeningView() {
       </div>
       <div className="card card-pad stack">
         <h2>Assumptions</h2>
-        <p className="hint">Fictional starting values. Replace them with your own estimates.</p>
+        
         <dl className="kv" style={{ gridTemplateColumns: "1fr auto" }}>
           <dt>Cost of a full consultation</dt>
           <dd>
@@ -152,12 +149,7 @@ export function ScreeningView() {
             These chances imply {pct(pFitImplied)} of inquiries are fits that pass the screen, more than the {pct(a.pFit)} you said fit overall. Lower one of them.
           </Callout>
         )}
-        {consistent && (
-          <p className="hint">
-            Implied: {pct(a.pFit - pFitImplied)} of inquiries are good fits the screen turns away (missed clients). The tree counts that loss.
-          </p>
-        )}
-        <p className="hint">Routing is a suggestion for a person to review, never an automatic rejection.</p>
+        
       </div>
     </div>
   );

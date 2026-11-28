@@ -46,7 +46,14 @@ async function role(label) {
     await portalOut.click();
   }
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
-  await page.getByRole("button", { name: `Sign in as ${label.endsWith("(client)") ? "client " : ""}${name}`, exact: true }).click();
+  // Wrong password is refused
+  await page.getByLabel("Email").fill("avery@demofirm.example");
+  await page.getByLabel("Password").fill("wrong");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  if (!(await page.getByText("Email or password is incorrect.").isVisible())) throw new Error("bad password accepted");
+  await page.getByRole("button", { name: "Demo accounts" }).click();
+  await page.locator(".demo-accounts button", { hasText: name }).first().click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForTimeout(150);
 }
 
@@ -61,7 +68,7 @@ try {
   let t0 = Date.now();
   await page.getByRole("heading", { name: "Team today" }).waitFor();
   check("Owner lands on the team overview", true, `${Date.now() - t0} ms`);
-  check("Today lists the pending client review", await page.getByText("Review Brennan & Vale LLC").isVisible());
+  check("Today lists the pending client review", await page.getByText("Brennan & Vale LLC: Upload financial statements").isVisible());
 
   // 1. Plan: run optimizer and check the known demo answer
   await page.goto(`${BASE}#/plan`);
@@ -72,7 +79,7 @@ try {
   check("Plan runs in the browser", true, `${planMs} ms including worker start`);
   check("Plan objective matches the validated domain result", await page.getByText("$30,572").first().isVisible());
   check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
-  check("Limiting resource explained", await page.getByText(/Avery Morgan's time/).isVisible());
+  check("Limiting resource explained", await page.getByText(/^Limiting capacity · /).isVisible());
   await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
 
   // 2. Edit an input and see the result go stale
@@ -82,7 +89,7 @@ try {
   check("Editing an input marks the plan stale", await page.getByText(/Inputs changed since the last run/).isVisible());
   await page.getByRole("button", { name: "Run plan" }).click();
   await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
-  check("Rerun after edit gives a current plan", await page.getByText(/^Current\. Proven optimal/).isVisible());
+  check("Rerun after edit gives a current plan", await page.getByText(/^Optimal · /).isVisible());
 
   // 3. Scenario: copy, reduce owner hours, run, compare; live data untouched
   await page.getByRole("button", { name: "Copy as scenario" }).click();
@@ -144,12 +151,12 @@ try {
   await page.getByRole("heading", { name: "My day" }).waitFor();
   check("Staff land on their own work", true);
   const myText = await page.locator("main").innerText();
-  check("My day excludes other people's reviews", !myText.includes("Review Brennan"));
+  check("My day excludes other people's reviews", !myText.includes("Brennan"));
   await page.getByRole("button", { name: "Team", exact: true }).click();
   await page.getByRole("heading", { name: "Team today" }).waitFor();
-  check("Staff can switch to the team overview", await page.getByText("Review Brennan & Vale LLC").isVisible());
+  check("Staff can switch to the team overview", await page.getByText("Brennan & Vale LLC: Upload financial statements").isVisible());
   await page.getByRole("button", { name: "My work" }).click();
-  await page.getByText("Review Daniel Ruiz: Upload tax documents").click();
+  await page.getByText("Daniel Ruiz: Upload tax documents").first().click();
   await page.getByRole("button", { name: "Accept" }).click();
   await page.getByText("Accepted. The next step is now ready.").waitFor();
   await page.keyboard.press("Escape");
@@ -181,7 +188,7 @@ try {
   await page.getByRole("menuitem", { name: "Reset demo data" }).click();
   await page.getByText("Demo reset to the original fictional data.").waitFor();
   await page.goto(`${BASE}#/today`);
-  check("Reset restores seed", await page.getByText("Review Brennan & Vale LLC").isVisible());
+  check("Reset restores seed", await page.getByText("Brennan & Vale LLC: Upload financial statements").isVisible());
 
   // 11. Other screens render without errors
   for (const r of ["plan/pricing", "plan/screening", "plan/reserve", "plan/hiring", "performance", "settings/team", "settings/templates", "settings/model"]) {

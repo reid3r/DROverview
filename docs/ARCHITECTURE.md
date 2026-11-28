@@ -20,7 +20,7 @@ tests          models/ (known answers, oracle), domain/ (workflow, contrast), e2
 4. The worker (`src/app/solver.worker.ts`) runs `solveSelection` / `baselineSelection` / `solveSchedule` and returns plain data. Results are stored with a hash of their inputs; when inputs change the result is shown as stale and hidden, never silently reused.
 
 ## Accounts and views
-- Each person signs in to their own account: the owner (manager access), each staff member, and each client. In the demo, choosing an account is the sign-in; see SECURITY.md for what a real deployment needs.
+- Each person signs in to their own account: the owner (manager access), each staff member, and each client. In the demo, sign-in checks an email against fictional demo accounts with a shared demo password in the browser; see SECURITY.md for what a real deployment needs.
 - Firm users switch between **My work** (only what they must act on, their own schedule row) and **Team** (everyone's open work). The owner also sees Clients, Plan and Performance; staff do not see firm economics.
 - Clients only ever reach their own portal; the portal renders no fees, costs, other clients or staff workload.
 - Permissions are enforced in the domain functions (not only hidden in the UI): for example staff cannot complete others' tasks, only the lead or owner can review a submission, and a client cannot act on another client's request. In a real deployment the same checks must run on the server.

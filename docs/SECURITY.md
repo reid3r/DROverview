@@ -2,7 +2,7 @@
 
 ## The demo
 - Fictional data only. Stored in the visitor's own browser (`localStorage`); nothing is sent to a server, and there is no analytics.
-- Sign-in is an account picker with no passwords. Permission rules are enforced in the domain functions so the behavior is realistic, but anyone with the browser can change local data. **The demo is not a secure system and must not hold real client information.**
+- Sign-in is an email and password form. Every demo account uses the password `demo`, checked in the browser. Permission rules are enforced in the domain functions so the behavior is realistic, but anyone with the browser can change local data. **The demo is not a secure system and must not hold real client information.**
 - Messages and reminders are logged as simulated. File "uploads" choose a named sample; no file is read or stored.
 - Private reference material (interview, course files, private spec) lives in `private/` and file types like PDF/PPTX/DOCX are git-ignored.
 

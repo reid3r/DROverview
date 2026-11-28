@@ -98,16 +98,15 @@ export function PerformancePage() {
       <div className="page-head">
         <div>
           <h1>Performance</h1>
-          <p>How estimates compare with actual effort, and where elapsed time goes. Based on completed engagements.</p>
         </div>
         <div className="spacer" />
         <Seg label="Completed in the last" value={range} onChange={setRange} options={[{ value: "30", label: "30 days" }, { value: "60", label: "60 days" }, { value: "120", label: "120 days" }]} />
         {CAN_DOWNLOAD && <button className="btn" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>}
       </div>
-      <Callout kind="warning">Demo history: these completed engagements are fictional, generated to show how the view works. With real use, figures come from time logged and status changes.</Callout>
+      <Callout kind="warning">Fictional demo history.</Callout>
       <div style={{ height: 16 }} />
       {rows.length < MIN_N ? (
-        <Callout>Only {rows.length} completed engagement{rows.length === 1 ? "" : "s"} in this period. Figures appear once there are at least {MIN_N}, so they are not misleading.</Callout>
+        <Callout>Only {rows.length} completed engagement{rows.length === 1 ? "" : "s"} in this period. At least {MIN_N} are needed.</Callout>
       ) : (
         <div className="stack-lg">
           <div className="card card-pad">
@@ -120,15 +119,11 @@ export function PerformancePage() {
                 <div className="v">{pct(totalInternalWait / Math.max(totalLead, 1))}</div>
                 <div className="l">was waiting inside the firm (queues, reviews)</div>
               </div>
-              <p className="small" style={{ flex: 1, minWidth: 260 }}>
-                Across {rows.length} completed engagements. Faster client responses shorten engagements without adding staff hours; the portal and reminders target this. Shares of elapsed calendar days, so they do not add to 100%: the rest is active work and weekends.
-              </p>
             </div>
           </div>
           <div className="card">
             <div className="card-pad" style={{ paddingBottom: 8 }}>
               <h2 style={{ fontSize: 15.5 }}>By service template</h2>
-              <p className="hint">Templates with fewer than {MIN_N} completed engagements show "Not enough data".</p>
             </div>
             <div className="table-wrap">
               <table className="table">
@@ -163,11 +158,6 @@ export function PerformancePage() {
                 </tbody>
               </table>
             </div>
-            <div className="drawer-foot">
-              <span className="small muted">
-                Actual ÷ estimate above 1.1 means the template underestimates effort; update it in Settings so future plans are realistic. Contribution per hour is explanatory only; the plan optimizes the whole mix, not this ratio.
-              </span>
-            </div>
           </div>
         </div>
       )}
@@ -182,7 +172,6 @@ export function PerformancePage() {
             </div>
           ))}
         </div>
-        <p className="hint" style={{ marginTop: 8 }}>Conversion rates need more history than the demo has, so none are shown.</p>
       </div>
     </div>
   );

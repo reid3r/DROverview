@@ -4,7 +4,7 @@ import { addProspect, setStage, updateEngagement, updateTaskEstimate, accountabl
 import { candidateInfo, remainingHoursBySkill, totalHours } from "../domain/planInputs";
 import { currentRun, selectionHash } from "../app/planActions";
 import { templateTotalMinutes, scaledMinutes } from "../domain/workflow";
-import { STAGE_LABEL, SERVICE_LABEL, TASK_STATE_LABEL, stateClass, SOURCE_LABEL } from "../domain/labels";
+import { STAGE_LABEL, SERVICE_LABEL, TASK_STATE_LABEL, stateClass } from "../domain/labels";
 import { fmtDate, relDay } from "../domain/dates";
 import { Drawer, EditableNumber, Icon, money, hours, pct, go, SortHeader, Callout, Empty, CAN_DOWNLOAD } from "../ui/components";
 import type { Engagement, Workspace, EngagementStage } from "../domain/types";
@@ -106,7 +106,6 @@ export function ClientsPage({ route }: { route: string[] }) {
       <div className="page-head">
         <div>
           <h1>Clients</h1>
-          <p>Prospects, active engagements and history. Click a row to edit economics or see workflow.</p>
         </div>
         <div className="spacer" />
         {role.kind === "manager" && (
@@ -270,10 +269,6 @@ function QuickAddForm({ onDone }: { onDone: (id?: string) => void }) {
         </div>
         <button className="btn primary" type="submit">Add prospect</button>
       </div>
-      <p className="hint" style={{ marginTop: 8 }}>
-        Leave a field blank if you do not know it. A blank fee stays unknown (not $0), and the plan will ask for it. Hours default to the template, {hours(tplHours)}, split across its {tpl.tasks.length} steps.
-        {!feeText && tpl.defaultFee ? ` Template fee ${money(tpl.defaultFee)} is a suggestion only; type it to use it.` : ""}
-      </p>
     </form>
   );
 }
@@ -297,7 +292,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
         <span className="spacer" />
         <button className="btn ghost sm" onClick={onDone}>Cancel</button>
       </div>
-      <p className="small muted">Paste rows with a header. Columns: name, service (a template name), fee, hours, due (yyyy-mm-dd), chance. Blank values stay unknown. Nothing is added until you confirm.</p>
+      <p className="small muted">Columns: name, service, fee, hours, due, chance</p>
       <textarea className="input" rows={5} aria-label="CSV text" value={text} onChange={(e) => setText(e.target.value)} style={{ fontFamily: "ui-monospace, monospace", fontSize: 13 }} />
       <ImportPreview rows={parsed} />
       <div className="row">
@@ -407,12 +402,11 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
               <strong>Plan: {rec.selected ? "take on" : rec.kind === "ineligible" ? "not eligible" : "not now"}.</strong> {rec.reason}
             </Callout>
           )}
-          {info.missing.includes("fee") && <Callout kind="warning">Add an expected fee or a fee from the middle of your range so the plan can evaluate this prospect.</Callout>}
+          {info.missing.includes("fee") && <Callout kind="warning">Add a fee so the plan can evaluate this prospect.</Callout>}
           <dl className="kv">
             <dt>Fee</dt>
             <dd>
               <EditableNumber label="Fee" value={e.fee} allowEmpty format={(v) => (v === null ? "Unknown, add one" : money(v))} onCommit={(v) => upd({ fee: v === null ? null : Math.round(v) })} disabled={!manager} />
-              <span className="hint" style={{ marginLeft: 8 }}>{SOURCE_LABEL[e.feeSource]}</span>
             </dd>
             <dt>Direct costs</dt>
             <dd><EditableNumber label="Direct costs" value={e.directCost} format={(v) => money(v)} onCommit={(v) => v !== null && upd({ directCost: Math.round(v) })} disabled={!manager} /></dd>
@@ -421,15 +415,12 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
                 <dt>Chance of signing</dt>
                 <dd><EditableNumber label="Chance of signing" value={e.probability} allowEmpty scale={100} max={100} format={(v) => (v === null ? "Not set (assumes 100%)" : pct(v))} onCommit={(v) => upd({ probability: v })} disabled={!manager} /></dd>
                 <dt>Expected contribution</dt>
-                <dd className="num" style={{ textAlign: "left" }}>{money(info.value)} <span className="hint">chance × (fee − direct costs)</span></dd>
+                <dd className="num" style={{ textAlign: "left" }}>{money(info.value)}</dd>
               </>
             )}
             <dt>Estimated effort</dt>
             <dd>
               <EditableNumber label="Total effort in hours" value={totalHours(info.hours)} format={(v) => hours(v)} min={0.25} onCommit={(v) => v !== null && upd({ effortOverrideMinutes: Math.round(v * 60) })} disabled={!manager} />
-              <span className="hint" style={{ marginLeft: 8 }}>
-                {e.effortOverrideMinutes ? `Edited; template is ${hours(tpl ? templateTotalMinutes(tpl) / 60 : 0)}` : "From template"}
-              </span>
             </dd>
             <dt>Hours by skill</dt>
             <dd className="row wrap" style={{ gap: 4 }}>
@@ -460,7 +451,6 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
                   <option key={x.id} value={x.id}>{x.name}</option>
                 ))}
               </select>
-              <div className="hint">Reviews client submissions and answers client questions.</div>
             </dd>
             <dt>Inquiry</dt>
             <dd>{fmtDate(c.inquiryDate)} · {c.referral ?? "Source unknown"}</dd>
@@ -470,7 +460,6 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
       )}
       {tab === "workflow" && (
         <div className="stack">
-          {e.stage !== "active" && <p className="small muted">These steps come from the {tpl?.name ?? "custom"} template. They open when the client signs. Edit estimates here to refine the plan.</p>}
           <table className="table">
             <thead>
               <tr>
@@ -514,7 +503,6 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
               })}
             </tbody>
           </table>
-          <p className="hint">Client steps take no staff time; their review is part of the lead's work. Waiting time is tracked separately from effort.</p>
         </div>
       )}
       {tab === "history" && (

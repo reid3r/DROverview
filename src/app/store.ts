@@ -14,6 +14,14 @@ const SESSION_KEY = "droverview.demo.signedIn";
 const SCOPE_KEY = "droverview.demo.scope";
 
 export type Scope = "mine" | "team";
+export type Theme = "light" | "dark" | "system";
+const THEME_KEY = "droverview.theme";
+
+function applyTheme(t: Theme) {
+  if (typeof document === "undefined") return;
+  if (t === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+}
 
 export interface Toast {
   id: number;
@@ -30,6 +38,7 @@ interface State {
   signedIn: boolean;
   /** Each firm user can switch between their own work and the team overview. */
   scope: Scope;
+  theme: Theme;
   undo: { ws: Workspace; label: string } | null;
   toasts: Toast[];
   busy: Record<string, boolean>;
@@ -85,10 +94,19 @@ let state: State = {
   role: initialRole,
   signedIn: safeGet(SESSION_KEY) === "1",
   scope: safeGet(SCOPE_KEY) === "mine" || (safeGet(SCOPE_KEY) === null && initialRole.kind === "staff") ? "mine" : "team",
+  theme: (["light", "dark", "system"].includes(safeGet(THEME_KEY) ?? "") ? safeGet(THEME_KEY) : "light") as Theme,
   undo: null,
   toasts: [],
   busy: {},
 };
+applyTheme(state.theme);
+
+export function setTheme(theme: Theme) {
+  state = { ...state, theme };
+  safeSet(THEME_KEY, theme);
+  applyTheme(theme);
+  emit();
+}
 const listeners = new Set<() => void>();
 let toastSeq = 0;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -189,7 +207,7 @@ export function setBusy(key: string, v: boolean) {
 export function resetDemo() {
   const ws = seedWorkspace(toISO(new Date()));
   const owner = ws.employees.find((e) => e.isOwner)!;
-  state = { ws, role: { kind: "manager", employeeId: owner.id }, signedIn: state.signedIn, scope: "team", undo: null, toasts: [], busy: {} };
+  state = { ws, role: { kind: "manager", employeeId: owner.id }, signedIn: state.signedIn, scope: "team", theme: state.theme, undo: null, toasts: [], busy: {} };
   safeSet(KEY, JSON.stringify(ws));
   safeSet(ROLE_KEY, JSON.stringify(state.role));
   emit();

@@ -1,45 +1,58 @@
 /**
- * The Today list: one deduplicated, prioritized list of things that need a decision or action,
- * each with a reason and the person who has to act. Derived from data; never stored.
+ * The Today list. Each item has a type, the person who acts next and a due date.
+ * Ordering rule (stated in the UI): grouped by when it is due (overdue, today, next 5 working
+ * days, later), then by due date, then by type (reviews first, because they unblock other work).
+ * Prospect decisions have no due date and are listed separately for the owner.
  */
-import type { Role, Workspace, Task } from "./types";
+import type { Role, Workspace, Task, ISODate } from "./types";
 import { accountable, reminderStatus } from "./workflow";
-import { workdaysBetween, daysBetween, fmtDate } from "./dates";
+import { workdaysBetween, addWorkdays } from "./dates";
 import { selectionHashSafe } from "./todayHelpers";
 
-export type TodayGroup = "review" | "risk" | "decide" | "assign" | "client" | "mine";
+export type TodayKind = "review" | "deadline" | "unassigned" | "mine" | "client" | "decide";
 
 export interface TodayItem {
   id: string;
-  group: TodayGroup;
-  priority: number; // lower is more urgent
+  kind: TodayKind;
   title: string;
   detail: string;
+  due: ISODate | null;
   who: "client" | "staff" | "owner" | "unassigned";
   whoLabel: string;
-  link: string; // hash route
+  link: string;
   taskId?: string;
   engagementId?: string;
 }
 
-export const GROUP_LABEL: Record<TodayGroup, string> = {
-  review: "Client submissions to review",
-  risk: "Deadlines at risk",
-  decide: "Decisions waiting on you",
-  assign: "Ready work with no owner",
-  client: "Waiting on clients",
-  mine: "Your next tasks",
+export const KIND_LABEL: Record<TodayKind, string> = {
+  review: "Review",
+  deadline: "Deadline",
+  unassigned: "Unassigned",
+  mine: "Your task",
+  client: "Waiting on client",
+  decide: "Decision",
 };
+const KIND_ORDER: TodayKind[] = ["review", "deadline", "unassigned", "mine", "client", "decide"];
+
+export type Bucket = "overdue" | "today" | "week" | "later" | "none";
+export const BUCKET_LABEL: Record<Bucket, string> = { overdue: "Overdue", today: "Today", week: "Next 5 working days", later: "Later", none: "No date" };
+
+export function bucketOf(today: ISODate, due: ISODate | null): Bucket {
+  if (!due) return "none";
+  const d = workdaysBetween(today, due);
+  if (due < today) return "overdue";
+  if (d === 0) return "today";
+  if (d <= 5) return "week";
+  return "later";
+}
 
 function clientName(ws: Workspace, t: Task) {
   const e = ws.engagements.find((x) => x.id === t.engagementId);
   return ws.clients.find((c) => c.id === e?.clientId)?.name ?? "";
 }
 
-/**
- * scope "mine": only what this person must act on. scope "team": the whole team's open issues
- * (the owner's default). Decisions about prospects are shown to the owner in either scope.
- */
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
 export function todayItems(ws: Workspace, role: Role, scope: "mine" | "team" = role.kind === "manager" ? "team" : "mine"): TodayItem[] {
   if (role.kind === "client") return [];
   const me = role.employeeId;
@@ -47,71 +60,65 @@ export function todayItems(ws: Workspace, role: Role, scope: "mine" | "team" = r
   const items: TodayItem[] = [];
   const seen = new Set<string>();
   const add = (it: TodayItem) => {
-    if (seen.has(it.id)) return;
-    seen.add(it.id);
+    const key = it.taskId ?? it.id; // one item per task
+    if (seen.has(key)) return;
+    seen.add(key);
     items.push(it);
   };
   const activeIds = new Set(ws.engagements.filter((e) => e.stage === "active").map((e) => e.id));
-  const sched = ws.lastSchedule;
-  const lateFromSchedule = new Map<string, number>();
-  if (sched) for (const p of sched.plans) if (p.lateDays > 0) lateFromSchedule.set(p.id, p.lateDays);
+  const late = new Map<string, number>();
+  if (ws.lastSchedule) for (const p of ws.lastSchedule.plans) if (p.lateDays > 0) late.set(p.id, p.lateDays);
 
   for (const t of ws.tasks) {
     if (!activeIds.has(t.engagementId)) continue;
     const who = accountable(ws, t);
     const cn = clientName(ws, t);
-    const mineOrManager = team || who.id === me;
-    // Review of client submissions
-    if (t.state === "in-review" && mineOrManager) {
-      const waited = t.request?.submission ? Math.max(0, workdaysBetween(t.request.submission.at.slice(0, 10), ws.today)) : 0;
-      add({ id: `rev:${t.id}`, group: "review", priority: 10 - Math.min(waited, 5), title: `Review ${cn}: ${t.name}`, detail: `Submitted ${waited === 0 ? "today" : `${waited} working day${waited > 1 ? "s" : ""} ago`}. Dependent work stays blocked until you accept it.`, who: who.kind === "owner" ? "owner" : "staff", whoLabel: who.label, link: `work/${t.id}`, taskId: t.id, engagementId: t.engagementId });
+    const mine = who.id === me;
+    const base = { taskId: t.id, engagementId: t.engagementId, link: `work/${t.id}` };
+    const whoKind = (who.kind === "none" ? "unassigned" : who.kind) as TodayItem["who"];
+
+    if (t.state === "in-review" && (team || mine)) {
+      const sub = t.request?.submission?.at.slice(0, 10) ?? ws.today;
+      const waited = Math.max(0, workdaysBetween(sub, ws.today));
+      add({ ...base, id: `rev:${t.id}`, kind: "review", title: `${cn}: ${t.name}`, detail: waited === 0 ? "Submitted today" : `Submitted ${plural(waited, "day")} ago`, due: addWorkdays(sub, 1), who: whoKind, whoLabel: who.label });
     }
-    // Deadline risk: overdue or due within 2 working days and not started; or late in the schedule
-    if (t.dueDate && !["done", "canceled"].includes(t.state) && (team || who.id === me)) {
+    if (t.dueDate && !["done", "canceled", "not-ready"].includes(t.state) && (team || mine)) {
       const d = workdaysBetween(ws.today, t.dueDate);
-      const lateDays = lateFromSchedule.get(t.id);
-      if (d < 0 || (d <= 1 && t.state !== "in-progress") || lateDays) {
-        const what = d < 0 ? `${-d} working day${d === -1 ? "" : "s"} overdue` : d === 0 ? "due today" : d === 1 ? "due tomorrow" : `due in ${d} working days`;
-        add({ id: `risk:${t.id}`, group: "risk", priority: d < 0 ? 0 : 5 + d, title: `${cn}: ${t.name}`, detail: `${what[0].toUpperCase()}${what.slice(1)}${lateDays ? `; the schedule finishes it ${lateDays} day${lateDays > 1 ? "s" : ""} late` : ""}. Next step: ${who.label || "not set"}.`, who: who.kind === "none" ? "unassigned" : (who.kind as TodayItem["who"]), whoLabel: who.label || "Nobody", link: `work/${t.id}`, taskId: t.id, engagementId: t.engagementId });
+      const ld = late.get(t.id);
+      if (d < 0 || (d <= 1 && t.state !== "in-progress") || ld) {
+        add({ ...base, id: `due:${t.id}`, kind: "deadline", title: `${cn}: ${t.name}`, detail: ld ? `Schedule finishes it ${plural(ld, "day")} late` : who.label || "Nobody assigned", due: t.dueDate, who: whoKind, whoLabel: who.label || "Unassigned" });
       }
     }
-    // Ready but unassigned (manager)
     if (team && t.state === "ready" && t.actor === "staff" && !t.assigneeId) {
-      add({ id: `assign:${t.id}`, group: "assign", priority: 30, title: `${cn}: ${t.name}`, detail: `Ready now, ${Math.round(t.estimateMinutes / 6) / 10} h estimated, nobody assigned.`, who: "unassigned", whoLabel: "Unassigned", link: `work/${t.id}`, taskId: t.id, engagementId: t.engagementId });
+      add({ ...base, id: `asg:${t.id}`, kind: "unassigned", title: `${cn}: ${t.name}`, detail: `${Math.round(t.estimateMinutes / 6) / 10} h`, due: t.dueDate, who: "unassigned", whoLabel: "Unassigned" });
     }
-    // Waiting on clients: only when a reminder is due or it has waited long
+    if (!team && t.assigneeId === me && (t.state === "ready" || t.state === "in-progress")) {
+      add({ ...base, id: `mine:${t.id}`, kind: "mine", title: `${cn}: ${t.name}`, detail: t.state === "in-progress" ? "In progress" : "Ready", due: t.dueDate, who: whoKind, whoLabel: who.label });
+    }
     if (t.state === "waiting-client" && (team || ws.engagements.find((e) => e.id === t.engagementId)?.leadId === me)) {
       const opened = [...t.history].reverse().find((h) => h.state === "waiting-client")?.at.slice(0, 10) ?? ws.today;
       const waited = workdaysBetween(opened, ws.today);
       const rs = reminderStatus(ws, t);
-      if (rs.due || waited >= 5) {
-        add({ id: `client:${t.id}`, group: "client", priority: 40 - Math.min(waited, 10), title: `${cn}: ${t.name}`, detail: `Waiting ${waited} working day${waited === 1 ? "" : "s"}. ${rs.due ? "A reminder is due." : rs.reason}`, who: "client", whoLabel: cn, link: `work/${t.id}`, taskId: t.id, engagementId: t.engagementId });
-      }
-    }
-    // Staff: own ready / in-progress tasks
-    if (!team && t.assigneeId === me && (t.state === "ready" || t.state === "in-progress")) {
-      add({ id: `mine:${t.id}`, group: "mine", priority: 50 + (t.dueDate ? Math.max(0, daysBetween(ws.today, t.dueDate)) : 30), title: `${cn}: ${t.name}`, detail: `${t.state === "in-progress" ? "In progress" : "Ready to start"}${t.dueDate ? `, due ${fmtDate(t.dueDate, true)}` : ""}.`, who: "staff", whoLabel: who.label, link: `work/${t.id}`, taskId: t.id, engagementId: t.engagementId });
+      if (rs.due || waited >= 5) add({ ...base, id: `cl:${t.id}`, kind: "client", title: `${cn}: ${t.name}`, detail: `Waiting ${plural(waited, "day")}${rs.due ? " · reminder due" : ""}`, due: t.dueDate, who: "client", whoLabel: cn });
     }
   }
 
   if (role.kind === "manager") {
     const open = ws.engagements.filter((e) => e.stage === "prospect" || e.stage === "screening");
-    const missingFee = open.filter((e) => e.fee === null);
-    for (const e of missingFee) {
+    for (const e of open.filter((x) => x.fee === null)) {
       const c = ws.clients.find((x) => x.id === e.clientId);
-      add({ id: `fee:${e.id}`, group: "decide", priority: 22, title: `Add a fee estimate for ${c?.name}`, detail: "The plan cannot evaluate this prospect until it has a fee or fee range.", who: "owner", whoLabel: "You", link: `clients/${e.id}`, engagementId: e.id });
+      add({ id: `fee:${e.id}`, kind: "decide", title: `Add a fee for ${c?.name}`, detail: "Needed to evaluate", due: null, who: "owner", whoLabel: "You", link: `clients/${e.id}`, engagementId: e.id });
     }
-    const evaluable = open.length - missingFee.length;
-    const run = ws.liveRun;
-    const stale = !run || run.inputHash !== selectionHashSafe(ws);
+    const evaluable = open.filter((x) => x.fee !== null).length;
     if (evaluable > 0) {
-      add({ id: "plan", group: "decide", priority: 20, title: stale ? `Decide on ${evaluable} prospects` : `Review the plan for ${evaluable} prospects`, detail: stale ? (run ? "Inputs changed since the last plan. Rerun it to get a current recommendation." : "Run the plan to see which engagements fit your team's qualified capacity.") : `The current plan selects ${run!.selectedIds.length}. Approve the ones you want to propose.`, who: "owner", whoLabel: "You", link: "plan" });
+      const run = ws.liveRun;
+      const stale = !run || run.inputHash !== selectionHashSafe(ws);
+      add({ id: "plan", kind: "decide", title: `${plural(evaluable, "prospect")} to decide on`, detail: stale ? (run ? "Plan out of date" : "Plan not run") : `Plan selects ${run!.selectedIds.length}`, due: null, who: "owner", whoLabel: "You", link: "plan" });
     }
-    const proposals = ws.engagements.filter((e) => e.stage === "proposal");
-    for (const e of proposals) {
+    for (const e of ws.engagements.filter((x) => x.stage === "proposal")) {
       const c = ws.clients.find((x) => x.id === e.clientId);
-      add({ id: `prop:${e.id}`, group: "decide", priority: 25, title: `Record ${c?.name}'s answer`, detail: "Proposal sent. Mark it signed to start work, or record that the client declined.", who: "owner", whoLabel: "You", link: `clients/${e.id}`, engagementId: e.id });
+      add({ id: `prop:${e.id}`, kind: "decide", title: `${c?.name}: proposal sent`, detail: "Record signed or declined", due: null, who: "owner", whoLabel: "You", link: `clients/${e.id}`, engagementId: e.id });
     }
   }
-  return items.sort((a, b) => a.priority - b.priority);
+  return items.sort((a, b) => (a.due ?? "9999") < (b.due ?? "9999") ? -1 : (a.due ?? "9999") > (b.due ?? "9999") ? 1 : KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
 }

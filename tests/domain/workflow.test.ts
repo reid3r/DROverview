@@ -73,7 +73,7 @@ describe("connected workflow", () => {
     ws = clientSubmit(ws, ruiz, "eng-ruiz--docs", { fileName: "w2.pdf" });
     expect(task(ws, "eng-ruiz--docs").state).toBe("in-review");
     expect(task(ws, "eng-ruiz--prep").state).toBe("not-ready"); // not unlocked by submission alone
-    expect(todayItems(ws, marcus).some((i) => i.group === "review" && i.taskId === "eng-ruiz--docs")).toBe(true);
+    expect(todayItems(ws, marcus).some((i) => i.kind === "review" && i.taskId === "eng-ruiz--docs")).toBe(true);
     const returned = reviewReturn(ws, marcus, "eng-ruiz--docs", "Missing page 2");
     expect(task(returned, "eng-ruiz--docs").state).toBe("waiting-client");
     expect(task(returned, "eng-ruiz--docs").request?.returnReason).toBe("Missing page 2");
@@ -180,7 +180,7 @@ describe("individual accounts and team view", () => {
     expect(team.length).toBeGreaterThan(mine.length);
     expect(mine.some((i) => i.taskId === "eng-brennan--financials")).toBe(false); // owner's review
     expect(team.some((i) => i.taskId === "eng-brennan--financials")).toBe(true);
-    expect(team.some((i) => i.group === "decide")).toBe(false); // prospect decisions stay with the owner
+    expect(team.some((i) => i.kind === "decide")).toBe(false); // prospect decisions stay with the owner
   });
 
   it("only the engagement lead or owner can review a submission", () => {

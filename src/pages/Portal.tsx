@@ -43,9 +43,7 @@ export function PortalPage({ clientId }: { clientId: string | undefined }) {
 
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
-      <div className="demo-banner" role="note" style={{ textAlign: "center" }}>
-        Demo client portal. Files are not uploaded and messages are not sent.
-      </div>
+
       <div className="portal">
         <div className="portal-head">
           <div className="brand-mark" aria-hidden>DR</div>
@@ -79,7 +77,7 @@ export function PortalPage({ clientId }: { clientId: string | undefined }) {
                 <Icon name="check" size={18} />
                 <div>
                   <div>{t.name}</div>
-                  <div className="hint">Sent {fmtDate(t.request?.submission?.at.slice(0, 10) ?? null)}. We will tell you if anything else is needed.</div>
+                  <div className="hint">Sent {fmtDate(t.request?.submission?.at.slice(0, 10) ?? null)}</div>
                 </div>
               </div>
             ))}
@@ -182,7 +180,6 @@ function RequestCard({ t, ws }: { t: Task; ws: Workspace }) {
               <option key={f} value={f}>{f}</option>
             ))}
           </select>
-          <span className="hint">In the demo nothing is uploaded. A real portal would use secure, encrypted storage.</span>
         </div>
       )}
       {r.kind === "decision" && (

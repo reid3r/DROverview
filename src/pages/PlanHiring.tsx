@@ -50,9 +50,7 @@ export function HiringView() {
         <div className="row wrap">
           <div style={{ flex: 1, minWidth: 280 }}>
             <h2>Would a hire pay for itself?</h2>
-            <p className="small muted">
-              Monte Carlo simulation of {weeks} weeks: uncertain advisory inquiries, compliance season, absences and the new person's ramp-up. Every option is run on the same random draws, so differences come from the decision, not luck.
-            </p>
+            <p className="small muted">Monte Carlo, {weeks} weeks, same random draws for every option.</p>
           </div>
           <button className="btn primary" disabled={errs.length > 0} onClick={() => setRan(structuredClone(input))}>
             {result && !stale ? "Run again" : "Run simulation"}
@@ -94,7 +92,7 @@ export function HiringView() {
             </div>
             <Verdict summaries={result.summaries} />
             <p className="hint">
-              {result.trials.toLocaleString()} trials, seed {result.seed}. "±" is a 95% interval for the average difference (Monte Carlo error only; it does not cover wrong assumptions). Contribution here is after the hire's cost. Probabilities come from your assumptions, not from calibrated history.
+              {result.trials.toLocaleString()} trials, seed {result.seed}. ± is a 95% Monte Carlo interval.
             </p>
           </>
         )}
@@ -132,7 +130,6 @@ export function HiringView() {
             <dt>Accept advisory only if backlog is under</dt>
             <dd><EditableNumber label="Acceptance limit in weeks" value={limit} format={(v) => `${v} weeks`} onCommit={(v) => v !== null && setLimit(v)} /></dd>
           </dl>
-          <p className="hint">Current team hours come from Settings (client-work hours only). Fictional starting values; replace with your own.</p>
         </div>
         <div className="card card-pad stack">
           <h2>Options</h2>
@@ -169,7 +166,6 @@ export function HiringView() {
             <dt>Random seed</dt>
             <dd><EditableNumber label="Seed" value={seed} format={(v) => `${v}`} onCommit={(v) => v !== null && setSeed(Math.round(v))} /></dd>
           </dl>
-          <p className="hint">Weekly cost should include salary, benefits and onboarding spread over the period. A hire only adds value if there is real demand for the hours it frees.</p>
         </div>
       </div>
     </div>
@@ -180,7 +176,7 @@ function Verdict({ summaries }: { summaries: ReturnType<typeof simulate>["summar
   const best = summaries.reduce((b, s) => (s.mean > b.mean ? s : b), summaries[0]);
   const base = summaries[0];
   if (best.optionId === base.optionId)
-    return <Callout kind="accent">Under these assumptions, no option beats keeping the current team on average. The hire's cost is larger than the extra work it lets you take on.</Callout>;
+    return <Callout kind="accent">No hire option beats the current team on average.</Callout>;
   const sig = best.meanDiffVsFirst - 1.96 * best.standardError > 0;
   return (
     <Callout kind="accent">

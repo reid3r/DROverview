@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore, resetDemo, signOut, setScope } from "./store";
 import { Icon, Toasts, useHashRoute, go } from "../ui/components";
 import { todayItems } from "../domain/today";
-import { fmtDate } from "../domain/dates";
 import { TodayPage } from "../pages/Today";
 import { ClientsPage } from "../pages/Clients";
 import { WorkPage } from "../pages/Work";
@@ -12,6 +11,7 @@ import { SettingsPage } from "../pages/Settings";
 import { PortalPage } from "../pages/Portal";
 import { warmSolver } from "./solverClient";
 import { SignInPage } from "../pages/SignIn";
+import { ThemeToggle } from "../ui/ThemeToggle";
 import { Seg } from "../ui/components";
 
 const NAV = [
@@ -118,9 +118,7 @@ export function App() {
         </div>
       </aside>
       <div className="main">
-        <div className="demo-banner" role="note">
-          Demo with fictional data. Nothing is sent or uploaded. Demo date {fmtDate(ws.today, true)}.
-        </div>
+
         <header className="topbar">
           <div className="show-sm brand-mark" aria-hidden>
             DR
@@ -137,6 +135,7 @@ export function App() {
             />
           )}
           <div className="spacer" />
+          <ThemeToggle />
           <AccountMenu />
         </header>
         <main id="main">{page}</main>
@@ -178,7 +177,6 @@ export function AccountMenu() {
           <button className="btn ghost danger" style={{ width: "100%" }} role="menuitem" onClick={() => { setOpen(false); resetDemo(); go("today"); }}>
             Reset demo data
           </button>
-          <p className="hint" style={{ marginTop: 8 }}>Demo accounts have no passwords. Reset restores the fictional data in this browser.</p>
         </div>
       )}
     </div>

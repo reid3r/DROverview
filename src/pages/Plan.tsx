@@ -4,7 +4,6 @@ import { buildSelection, planView, activeScenario, totalHours } from "../domain/
 import { currentRun, runPlan, applyPlan, selectionHash, createScenario, switchScenario, deleteScenario, editPlanEngagement, editPlanEmployee, editPlanSettings } from "../app/planActions";
 import { updateEngagement } from "../domain/workflow";
 import { EditableNumber, Icon, money, hours, pct, plural, Spinner, Callout, Seg, UsageBar, go } from "../ui/components";
-import { STAGE_LABEL, SERVICE_LABEL } from "../domain/labels";
 import type { PlanRun, Workspace } from "../domain/types";
 import { PricingView } from "./PlanPricing";
 import { ScreeningView } from "./PlanScreening";
@@ -26,7 +25,6 @@ export function PlanPage({ route }: { route: string[] }) {
       <div className="page-head">
         <div>
           <h1>Plan</h1>
-          <p>Decide which work to take on with the qualified time you have. Recommendations need your approval.</p>
         </div>
       </div>
       <nav className="subnav" aria-label="Plan views">
@@ -94,7 +92,6 @@ function EngagementPlan() {
     for (const o of run.outcomes) if (!o.selected && o.kind === "not-selected") for (const x of o.extraHours ?? []) limitingIds.add(x.resourceId);
   }
   const binding = run && !stale ? run.usage.filter((u) => limitingIds.has(u.id)) : [];
-  const leftOut = run && !stale ? run.outcomes.filter((o) => o.kind === "not-selected" && o.extraHours?.length) : [];
   const delta = run?.baseline && run.baseline.feasible ? run.objective - run.baseline.objective : null;
   const baselineName = { "first-come": "first come, first served", "highest-value-per-hour": "highest value per hour first", none: "taking no new work" }[view.plan.baseline];
 
@@ -181,12 +178,12 @@ function EngagementPlan() {
         </div>
         {!isLive && (
           <div style={{ padding: "0 12px 12px" }}>
-            <Callout kind="accent">You are editing a scenario copy. Changes here never touch live client data. Underlined values differ from live data.</Callout>
+            <Callout kind="accent">Scenario: changes here do not affect live data.</Callout>
           </div>
         )}
         {view.plan.capacityMode === "pooled" && (
           <div style={{ padding: "0 12px 12px" }}>
-            <Callout kind="warning">Pooled hours treat everyone as interchangeable, so owner-only work can look like it fits when it does not. Use it only as a rough check.</Callout>
+            <Callout kind="warning">Pooled hours ignore who can do what. Use only as a rough check.</Callout>
           </div>
         )}
       </div>
@@ -206,25 +203,14 @@ function EngagementPlan() {
                 <div className="l">vs {baselineName} ({money(run.baseline!.objective)})</div>
               </div>
             )}
-            <div style={{ flex: 1, minWidth: 260 }}>
-              <div className="label" style={{ marginBottom: 4 }}>
-                What limits the plan
-              </div>
-              <p className="small">
-                {binding.length
-                  ? `${binding.map((b) => `${b.name}'s time (${hours(b.used)} of ${hours(b.capacity)} used)`).join(" and ")}. ${leftOut.length ? `Adding ${nameOf(ws, leftOut[0].id)} would need ${leftOut[0].extraHours!.map((x) => `${hours(x.hours)} more from ${run!.usage.find((u) => u.id === x.resourceId)?.name.split(" ")[0]}`).join(" and ")}.` : ""} Others have spare hours, so more of their kind of time would not change this plan.`
-                  : "Nothing. Every eligible prospect that adds contribution fits in the time available."}
-              </p>
+            <div className="metric">
+              <div className="v">{binding.length ? binding.map((x) => x.name.split(" ")[0]).join(" + ") : "None"}</div>
+              <div className="l">{binding.length ? `Limiting capacity · ${binding.map((x) => `${hours(x.used, 0)} of ${hours(x.capacity, 0)}`).join(", ")}` : "Limiting capacity"}</div>
             </div>
           </div>
-          {run.alternative && (
-            <p className="small muted" style={{ marginTop: 12 }}>
-              Another combination earns the same contribution. This plan uses fewer hours; the alternative is: {run.alternative.map((id) => nameOf(ws, id)).join(", ") || "no new work"}.
-            </p>
-          )}
         </div>
       )}
-      {run && !stale && run.status === "infeasible" && <Callout kind="danger">{run.message} Free up time, move a deadline, or remove a required engagement, then run again.</Callout>}
+      {run && !stale && run.status === "infeasible" && <Callout kind="danger">{run.message}</Callout>}
 
       <div className="grid-main-side">
         {/* Candidate table */}
@@ -240,7 +226,7 @@ function EngagementPlan() {
                   <th>Recommendation</th>
                   <th className="num">Fee</th>
                   <th className="num">Chance</th>
-                  <th className="num">Expected contribution</th>
+                  <th className="num">Expected</th>
                   <th className="num">Hours</th>
                 </tr>
               </thead>
@@ -250,7 +236,6 @@ function EngagementPlan() {
                     <td colSpan={7}>
                       <div className="empty">
                         <h3>No prospects to evaluate</h3>
-                        <p>Add a prospect on the Clients page to see whether it fits.</p>
                       </div>
                     </td>
                   </tr>
@@ -281,10 +266,7 @@ function EngagementPlan() {
                         </td>
                         <td>
                           <div className="primary-cell">{c.clientName}</div>
-                          <div className="sub">
-                            {e.name} · {SERVICE_LABEL[e.serviceType]}
-                            {e.offerGroup ? " · offer option" : ""}
-                          </div>
+                          <div className="sub">{e.name}</div>
                         </td>
                         <td>
                           {o ? (
@@ -341,16 +323,12 @@ function EngagementPlan() {
               </tbody>
             </table>
           </div>
-          <div className="drawer-foot" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-            <span className="small muted">
-              {plural(built.commitments.length, "active engagement")} are protected and planned first. Expected contribution = chance × (fee − direct costs){view.plan.chargeLabor ? " − loaded labor" : ""}. Hours are reserved in full.
-            </span>
+          <div className="drawer-foot" style={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
             {isLive && run && !stale && run.status === "optimal" && role.kind === "manager" && (
               <button className="btn primary" disabled={approved.length === 0} onClick={() => applyPlan(approved)}>
                 <Icon name="check" size={16} /> Move {plural(approved.length, "approved prospect")} to proposal
               </button>
             )}
-            {!isLive && run && !stale && <span className="small muted">Scenarios are for comparison. Switch to live data to apply a plan.</span>}
           </div>
         </div>
 
@@ -392,34 +370,6 @@ function EngagementPlan() {
                 </span>
               </div>
             )}
-            <details style={{ marginTop: 14 }}>
-              <summary className="small" style={{ cursor: "pointer" }}>
-                How capacity is calculated
-              </summary>
-              <p className="small muted" style={{ marginTop: 8 }}>
-                Weekly hours × {view.plan.horizonWeeks} weeks, minus time off, times the share spent on client work, minus the {pct(view.plan.reserveShare)} reserve. Existing commitments are then placed on qualified people inside the model, so nothing is subtracted twice.
-              </p>
-              <table className="table" style={{ marginTop: 8 }}>
-                <thead>
-                  <tr>
-                    <th>Person</th>
-                    <th className="num">Paid</th>
-                    <th className="num">Client work</th>
-                    <th className="num">Net</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {built.capacity.map((c) => (
-                    <tr key={c.employeeId}>
-                      <td>{c.name.split(" ")[0]}</td>
-                      <td className="num">{hours(c.paidHours, 0)}</td>
-                      <td className="num">{hours(c.productiveHours, 0)}</td>
-                      <td className="num">{hours(c.netHours, 0)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </details>
           </div>
           <ScenarioCompare />
           <div className="card card-pad">
@@ -434,11 +384,6 @@ function EngagementPlan() {
   );
 }
 
-function nameOf(ws: Workspace, id: string) {
-  const e = ws.engagements.find((x) => x.id === id);
-  const c = ws.clients.find((x) => x.id === e?.clientId);
-  return c ? `${c.name}${e && e.offerGroup ? ` (${e.name})` : ""}` : id;
-}
 
 function RunStatus({ run, stale, busy }: { run: PlanRun | null; stale: boolean; busy: boolean }) {
   if (busy) return <Callout kind="accent">Solving. The interface stays usable while the optimizer runs.</Callout>;
@@ -451,7 +396,7 @@ function RunStatus({ run, stale, busy }: { run: PlanRun | null; stale: boolean; 
     );
   return (
     <p className="small muted" role="status">
-      Current. {run.status === "optimal" ? "Proven optimal" : run.status} at {run.at.slice(11, 16)} · {run.solves} solver runs · {run.millis} ms · {run.mode === "qualified" ? "qualification-aware" : "pooled hours"} model.
+      {run.status === "optimal" ? "Optimal" : run.status} · {run.at.slice(11, 16)} · {run.solves} solver runs · {run.millis} ms
     </p>
   );
 }
@@ -494,7 +439,6 @@ function CandidateDetail({ ws, id, hoursBySkill, run, onForce, decision }: { ws:
           Open {c?.name} <Icon name="arrow" size={14} />
         </button>
       </div>
-      <p className="hint">Stage: {STAGE_LABEL[e.stage]}. Requiring or excluding changes the plan only after you run it again.</p>
     </div>
   );
 }
@@ -508,14 +452,13 @@ function ScenarioCompare() {
         <div className="section-title">
           <h2>Compare scenarios</h2>
         </div>
-        <p className="small muted">Copy the live data as a scenario to test a change, such as fewer owner hours or a higher fee, without touching real work.</p>
+        <p className="small muted">No scenarios yet.</p>
       </div>
     );
   return (
     <div className="card">
       <div className="card-pad" style={{ paddingBottom: 8 }}>
         <h2 style={{ fontSize: 15.5 }}>Compare scenarios</h2>
-        <p className="hint">Same model, same constraints. Each figure comes from that scenario's last run.</p>
       </div>
       <table className="table">
         <thead>

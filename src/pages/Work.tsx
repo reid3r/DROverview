@@ -34,7 +34,6 @@ export function WorkPage({ route }: { route: string[] }) {
       <div className="page-head">
         <div>
           <h1>Work</h1>
-          <p>Every open step, who has to act next, and a schedule that respects skills, availability and order.</p>
         </div>
       </div>
       <nav className="subnav" aria-label="Work views">
@@ -71,7 +70,6 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
         return true;
     }
   });
-  const notReady = ws.tasks.filter((t) => active.has(t.engagementId) && t.state === "not-ready").length;
   const counts: Record<Filter, number> = {
     all: tasks.length,
     mine: tasks.filter((t) => accountable(ws, t).id === me).length,
@@ -154,9 +152,6 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
           </tbody>
         </table>
       </div>
-      <div className="drawer-foot">
-        <span className="small muted">{plural(notReady, "step")} not ready yet (waiting on earlier steps) are hidden.</span>
-      </div>
     </div>
   );
 }
@@ -184,9 +179,6 @@ function ScheduleView({ ws, role, onlyMe }: { ws: Workspace; role: Role; onlyMe:
         <div className="row wrap">
           <div style={{ flex: 1, minWidth: 260 }}>
             <h2>Next {days.length || 10} working days</h2>
-            <p className="small muted">
-              The scheduler assigns each ready step to one qualified person, keeps in-progress work with its owner, finishes earlier steps before later ones (the next working day at the earliest) and meets deadlines where possible. Blocked and client steps are left out until they are ready.
-            </p>
           </div>
           {role.kind === "manager" && (
             <button className="btn primary" onClick={() => runScheduleAction()} disabled={busy}>
@@ -210,7 +202,6 @@ function ScheduleView({ ws, role, onlyMe }: { ws: Workspace; role: Role; onlyMe:
                   <li key={k}>{i.message}</li>
                 ))}
               </ul>
-              <p className="hint">Options for you to decide: add hours for the people shown as full, move a deadline with the client, or pause less urgent work. The tool does not change deadlines on its own.</p>
             </div>
           )}
           <div className="card" style={{ overflowX: "auto" }}>
@@ -247,12 +238,10 @@ function ScheduleView({ ws, role, onlyMe }: { ws: Workspace; role: Role; onlyMe:
               })}
             </div>
           </div>
-          {onlyMe && <p className="hint">Showing your row only. Switch to Team in the header to see everyone.</p>}
           {role.kind === "manager" && (
             <div className="card">
               <div className="card-pad" style={{ paddingBottom: 8 }}>
                 <h2>Assignment changes to approve</h2>
-                <p className="hint">Untick any change you want to keep as it is. Approving updates assignments and notifies the people involved.</p>
               </div>
               <table className="table">
                 <thead>
@@ -342,7 +331,7 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
             )}
             {t.request.submission?.choice && <p className="small">Chose: <strong>{t.request.submission.choice}</strong></p>}
             {t.request.submission?.answer && <p className="small">“{t.request.submission.answer}”</p>}
-            <p className="hint">Submitted {fmtDate(t.request.submission?.at.slice(0, 10) ?? null)}. Accepting completes this step and unlocks: {next.map((x) => x.name).join(", ") || "nothing else"}.</p>
+            <p className="hint">Submitted {fmtDate(t.request.submission?.at.slice(0, 10) ?? null)}</p>
             {isStaff && mode !== "return" && (
               <div className="row">
                 <button className="btn primary" onClick={() => act((w, r) => reviewAccept(w, r, t.id), { success: "Accepted. The next step is now ready.", undoLabel: "accept" })}>
@@ -411,7 +400,7 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
                 <Icon name="flag" size={16} /> Flag a blocker
               </button>
             </div>
-            <span id="act-h" className="hint">Hours of active work, estimate {hours(t.estimateMinutes / 60, 2)}. Used to improve future estimates.</span>
+            <span id="act-h" className="hint">Estimate {hours(t.estimateMinutes / 60, 2)}</span>
             {mode === "block" && (
               <form className="row" onSubmit={(ev) => { ev.preventDefault(); if (act((w, r) => flagBlocked(w, r, t.id, reason), { success: "Flagged. Your manager will see it on Today." })) setMode("none"); }}>
                 <input className="input" autoFocus aria-label="What is blocking this step" placeholder="What is blocking this?" value={reason} onChange={(ev) => setReason(ev.target.value)} />
@@ -430,7 +419,6 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
                 <option key={x.id} value={x.id}>{x.name}</option>
               ))}
             </select>
-            <span className="hint">Only people with {ws.skills.find((s) => s.id === t.skill)?.name.toLowerCase() ?? "this"} skills are listed.{t.state === "in-progress" ? " In-progress work keeps its owner." : ""}</span>
           </div>
         )}
 
