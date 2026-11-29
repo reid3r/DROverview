@@ -90,3 +90,16 @@ export function compareFees(alts: FeeAlternative[], directExpense: number, hours
     return { ...a, expectedContribution: expected, expectedHours: p * hours, perHour: hours > 0 ? (a.fee - directExpense) / hours : null };
   });
 }
+
+/**
+ * Value-based fixed fee: a share of the client's estimated first-year tax savings, agreed up front
+ * (not contingent on results). The suggestion never goes below the cost floor.
+ */
+export function suggestFee(estimatedSavings: number, sharePct: number, floor: number) {
+  if (!Number.isFinite(estimatedSavings) || estimatedSavings < 0) throw new RangeError("Savings must be zero or more.");
+  if (!Number.isFinite(sharePct) || sharePct < 0 || sharePct > 1) throw new RangeError("Share must be between 0% and 100%.");
+  if (!Number.isFinite(floor) || floor < 0) throw new RangeError("Floor must be zero or more.");
+  const valueFee = estimatedSavings * sharePct;
+  const fee = Math.max(valueFee, floor);
+  return { valueFee, floor, fee, basis: valueFee >= floor ? ("value" as const) : ("floor" as const), clientKeeps: estimatedSavings - fee };
+}

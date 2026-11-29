@@ -37,7 +37,7 @@ export function seedTemplates(): EngagementTemplate[] {
       serviceType: "compliance",
       version: 1,
       description: "Personal income tax return with a technical review and owner sign-off.",
-      defaultFee: 950,
+      defaultFee: 1800,
       defaultDirectCost: 25,
       source: "synthetic",
       tasks: [
@@ -56,7 +56,7 @@ export function seedTemplates(): EngagementTemplate[] {
       serviceType: "compliance",
       version: 1,
       description: "Partnership or S corporation return from client books.",
-      defaultFee: 2800,
+      defaultFee: 4500,
       defaultDirectCost: 60,
       source: "synthetic",
       tasks: [
@@ -75,7 +75,7 @@ export function seedTemplates(): EngagementTemplate[] {
       serviceType: "advisory",
       version: 1,
       description: "Owner-led planning engagement with a written strategy memo and implementation help.",
-      defaultFee: 6500,
+      defaultFee: 18000,
       defaultDirectCost: 150,
       source: "synthetic",
       tasks: [
@@ -95,7 +95,7 @@ export function seedTemplates(): EngagementTemplate[] {
       serviceType: "mixed",
       version: 1,
       description: "Individual return with a planning session for the year ahead.",
-      defaultFee: 3200,
+      defaultFee: 6500,
       defaultDirectCost: 40,
       source: "synthetic",
       tasks: [
@@ -116,7 +116,7 @@ export function seedTemplates(): EngagementTemplate[] {
       serviceType: "advisory",
       version: 1,
       description: "Short review of year-to-date income and the next estimated payment.",
-      defaultFee: 600,
+      defaultFee: 1200,
       defaultDirectCost: 0,
       source: "synthetic",
       tasks: [
@@ -159,7 +159,7 @@ interface SeedEng {
   lead?: string;
   dueInDays?: number;
   intake?: IntakeAnswers;
-  review?: { recommendation: IntakeReview["recommendation"]; summary: string; byId: string };
+  review?: { recommendation: IntakeReview["recommendation"]; summary: string; byId: string; checks?: IntakeReview["checks"] };
 }
 
 const IA = (p: Partial<IntakeAnswers>): IntakeAnswers => ({
@@ -174,37 +174,35 @@ const IA = (p: Partial<IntakeAnswers>): IntakeAnswers => ({
   currentStrategy: "Nothing specific",
   hasAdvisor: true,
   advisorContact: "yearly",
-  priorAdvisors3y: 1,
-  implementedAdvice: "yes",
   goal: "",
   ...p,
 });
 
 const SEED: SeedEng[] = [
   // Active commitments
-  { id: "eng-hollis", client: { id: "cl-hollis", name: "Hollis family", kind: "individual", referral: "Existing client", notes: "" , inquiryDaysAgo: 40 }, template: "tpl-individual", stage: "active", fee: 950, startedDaysAgo: 14, done: ["intake", "docs"], inProgress: ["prep"], lead: "emp-priya", dueInDays: 6 },
-  { id: "eng-okafor", client: { id: "cl-okafor", name: "Okafor Dental PLLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 45 }, template: "tpl-business", stage: "active", fee: 3100, startedDaysAgo: 12, done: ["intake", "books"], lead: "emp-priya", dueInDays: 9 },
-  { id: "eng-brennan", client: { id: "cl-brennan", name: "Brennan & Vale LLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 30 }, template: "tpl-strategy", stage: "active", fee: 7200, startedDaysAgo: 8, done: ["discovery"], submitted: ["financials"], lead: "emp-avery", dueInDays: 15 },
-  { id: "eng-tanaka", client: { id: "cl-tanaka", name: "Mei Tanaka", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 25 }, template: "tpl-mixed", stage: "active", fee: 3200, startedDaysAgo: 9, done: ["intake"], lead: "emp-priya", dueInDays: 11 },
-  { id: "eng-ruiz", client: { id: "cl-ruiz", name: "Daniel Ruiz", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 20 }, template: "tpl-individual", stage: "active", fee: 950, startedDaysAgo: 6, done: ["intake"], lead: "emp-marcus", dueInDays: 12 },
-  { id: "eng-greenleaf", client: { id: "cl-greenleaf", name: "Greenleaf Bakery Inc.", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 50 }, template: "tpl-strategy", stage: "active", fee: 6000, startedDaysAgo: 16, done: ["discovery", "financials"], inProgress: ["analysis"], lead: "emp-priya", dueInDays: 8 },
-  { id: "eng-patel", client: { id: "cl-patel", name: "Nikhil and Asha Patel", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 22 }, template: "tpl-individual", stage: "active", fee: 1100, startedDaysAgo: 11, done: ["intake", "docs", "prep"], lead: "emp-marcus", dueInDays: 4 },
-  { id: "eng-sato", client: { id: "cl-sato", name: "Kenji Sato", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 18 }, template: "tpl-quarterly", stage: "active", fee: 600, startedDaysAgo: 3, done: [], lead: "emp-marcus", dueInDays: 7 },
+  { id: "eng-hollis", client: { id: "cl-hollis", name: "Hollis family", kind: "individual", referral: "Existing client", notes: "" , inquiryDaysAgo: 40 }, template: "tpl-individual", stage: "active", fee: 1900, startedDaysAgo: 14, done: ["intake", "docs"], inProgress: ["prep"], lead: "emp-priya", dueInDays: 6 },
+  { id: "eng-okafor", client: { id: "cl-okafor", name: "Okafor Dental PLLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 45 }, template: "tpl-business", stage: "active", fee: 5200, startedDaysAgo: 12, done: ["intake", "books"], lead: "emp-priya", dueInDays: 9 },
+  { id: "eng-brennan", client: { id: "cl-brennan", name: "Brennan & Vale LLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 30 }, template: "tpl-strategy", stage: "active", fee: 22000, startedDaysAgo: 8, done: ["discovery"], submitted: ["financials"], lead: "emp-avery", dueInDays: 15 },
+  { id: "eng-tanaka", client: { id: "cl-tanaka", name: "Mei Tanaka", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 25 }, template: "tpl-mixed", stage: "active", fee: 6800, startedDaysAgo: 9, done: ["intake"], lead: "emp-priya", dueInDays: 11 },
+  { id: "eng-ruiz", client: { id: "cl-ruiz", name: "Daniel Ruiz", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 20 }, template: "tpl-individual", stage: "active", fee: 1600, startedDaysAgo: 6, done: ["intake"], lead: "emp-marcus", dueInDays: 12 },
+  { id: "eng-greenleaf", client: { id: "cl-greenleaf", name: "Greenleaf Bakery Inc.", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 50 }, template: "tpl-strategy", stage: "active", fee: 16500, startedDaysAgo: 16, done: ["discovery", "financials"], inProgress: ["analysis"], lead: "emp-priya", dueInDays: 8 },
+  { id: "eng-patel", client: { id: "cl-patel", name: "Nikhil and Asha Patel", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 22 }, template: "tpl-individual", stage: "active", fee: 2400, startedDaysAgo: 11, done: ["intake", "docs", "prep"], lead: "emp-marcus", dueInDays: 4 },
+  { id: "eng-sato", client: { id: "cl-sato", name: "Kenji Sato", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 18 }, template: "tpl-quarterly", stage: "active", fee: 1200, startedDaysAgo: 3, done: [], lead: "emp-marcus", dueInDays: 7 },
   // Prospects (optional candidates)
-  { id: "eng-p-lindqvist", client: { id: "cl-lindqvist", name: "Lindqvist Architects", kind: "business", referral: "Client referral", notes: "Growing practice, two partners.", inquiryDaysAgo: 12 }, template: "tpl-strategy", stage: "screening", fee: 8500, probability: 0.75, effortHours: null, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income", "W-2 wages"], employees: 6, familyEmployees: false, assets: ["Primary residence", "Taxable brokerage accounts"], upcomingEvents: ["Starting or expanding a business"], currentStrategy: "Retirement plan contributions only", advisorContact: "yearly", priorAdvisors3y: 1, implementedAdvice: "yes", goal: "Lower taxes as the practice grows" }), review: { recommendation: "take-on", summary: "Two-partner S corp, steady growth, has acted on past advice. Good fit for a strategy plan.", byId: "emp-priya" } },
-  { id: "eng-p-sloane", client: { id: "cl-sloane", name: "Sloane Capital Partners", kind: "business", referral: "Conference contact", notes: "Fund managers; wants year-end planning.", inquiryDaysAgo: 11 }, template: "tpl-strategy", stage: "screening", fee: 5200, probability: 0.6, effortHours: 17, intake: IA({ returnTypes: ["1065", "1040"], incomeRange: "over-1m", incomeSources: ["Investment income", "Self-employment or business income"], assets: ["Interest in a real estate partnership or other funds", "Private investments"], recentTransactions: true, currentStrategy: "Tax-loss harvesting", advisorContact: "quarterly", priorAdvisors3y: 2, implementedAdvice: "partly", goal: "Year-end planning on fund income" }) },
-  { id: "eng-p-moreau", client: { id: "cl-moreau", name: "Claire Moreau", kind: "individual", referral: "Website", notes: "Sold rental property this year.", inquiryDaysAgo: 10 }, template: "tpl-mixed", stage: "screening", fee: 3600, probability: 0.8, intake: IA({ incomeRange: "250k-500k", incomeSources: ["W-2 wages", "Rental or real estate income"], assets: ["Primary residence", "Rental property"], recentTransactions: true, upcomingEvents: ["Sale of a business or real estate"], goal: "Tax on the rental sale" }), review: { recommendation: "take-on", summary: "Sold a rental this year; return plus planning fits. Documents look organized.", byId: "emp-marcus" } },
-  { id: "eng-p-abara", client: { id: "cl-abara", name: "Abara Logistics LLC", kind: "business", referral: "Banker referral", notes: "Multi-state payroll.", inquiryDaysAgo: 9 }, template: "tpl-business", stage: "screening", fee: 3400, probability: 0.85, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income"], employees: 24, familyEmployees: true, assets: ["Commercial real estate"], goal: "Multi-state payroll and filings" }) },
-  { id: "eng-p-fitz", client: { id: "cl-fitz", name: "Fitzgerald household", kind: "individual", referral: "Client referral", notes: "Straightforward W-2 return.", inquiryDaysAgo: 8 }, template: "tpl-individual", stage: "prospect", fee: 900, probability: 0.9, intake: IA({ incomeRange: "100k-250k", goal: "Straightforward return" }) },
-  { id: "eng-p-castillo-full", name: "Tax strategy plan (full)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "Interested in entity and retirement planning. Two offer options.", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 9500, probability: 0.6, effortHours: 16, offerGroup: "castillo", intake: IA({ returnTypes: ["1065", "1040"], incomeRange: "over-1m", incomeSources: ["Self-employment or business income", "Investment income"], employees: 15, assets: ["Commercial real estate", "Taxable brokerage accounts"], upcomingEvents: ["Retirement or career change"], currentStrategy: "401(k) only", advisorContact: "yearly", priorAdvisors3y: 2, implementedAdvice: "yes", goal: "Entity structure and retirement planning" }) },
-  { id: "eng-p-castillo-lite", name: "Strategy review (light)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 4200, probability: 0.8, effortHours: 9, offerGroup: "castillo" },
-  { id: "eng-p-wu", client: { id: "cl-wu", name: "Grace Wu", kind: "individual", referral: "Website", notes: "Freelance designer, quarterly estimates.", inquiryDaysAgo: 6 }, template: "tpl-quarterly", stage: "prospect", fee: 600, probability: 0.9, intake: IA({ incomeRange: "100k-250k", incomeSources: ["Self-employment or business income"], hasAdvisor: false, advisorContact: "never", priorAdvisors3y: 0, implementedAdvice: null, goal: "Get quarterly estimates right" }) },
-  { id: "eng-p-north", client: { id: "cl-north", name: "Northgate Holdings", kind: "business", referral: "Cold inquiry", notes: "Wants aggressive positions the firm may not support.", inquiryDaysAgo: 5 }, template: "tpl-strategy", stage: "screening", fee: 12000, probability: 0.5, eligibility: "needs-review", eligibilityNote: "Matches the advisor-history screening rule.", intake: IA({ returnTypes: ["1120", "1040"], incomeRange: "over-1m", incomeSources: ["Self-employment or business income", "Investment income"], assets: ["Private investments", "Cryptocurrency"], currentStrategy: "Wants aggressive positions", advisorContact: "ongoing", priorAdvisors3y: 4, implementedAdvice: "no", goal: "Pay as little tax as possible" }), review: { recommendation: "decline", summary: "Four advisors in three years and has not implemented past recommendations. Matches the screening rule.", byId: "emp-priya" } },
-  { id: "eng-p-delgado", client: { id: "cl-delgado", name: "Delgado Family Trust", kind: "individual", referral: "Client referral", notes: "Trust and individual returns.", inquiryDaysAgo: 4 }, template: "tpl-mixed", stage: "prospect", fee: 4100, probability: 0.7, intake: IA({ returnTypes: ["1040"], incomeRange: "250k-500k", incomeSources: ["Investment income", "Retirement distributions"], upcomingEvents: ["Large gift or inheritance"], goal: "Trust and estate questions" }) },
-  { id: "eng-p-harbor", client: { id: "cl-harbor", name: "Harbor Yoga Studio", kind: "business", referral: "Website", notes: "First-year S corporation.", inquiryDaysAgo: 3 }, template: "tpl-business", stage: "prospect", fee: 2600, probability: 0.8, intake: IA({ returnTypes: ["1120S"], incomeRange: "100k-250k", incomeSources: ["Self-employment or business income"], employees: 3, goal: "First-year S corporation filing" }) },
-  { id: "eng-p-iyer", client: { id: "cl-iyer", name: "Ravi Iyer", kind: "individual", referral: "Client referral", notes: "Equity compensation, wants planning.", inquiryDaysAgo: 2 }, template: "tpl-strategy", stage: "prospect", fee: 5800, probability: 0.7, intake: IA({ incomeRange: "500k-1m", incomeSources: ["W-2 wages", "Stock compensation"], assets: ["Taxable brokerage accounts"], upcomingEvents: ["Stock option exercise or major equity event"], currentStrategy: "None yet", goal: "Plan the option exercise" }) },
-  { id: "eng-p-vega", client: { id: "cl-vega", name: "Vega household", kind: "individual", referral: "Client referral", notes: "", inquiryDaysAgo: 2 }, template: "tpl-mixed", stage: "prospect", fee: 3400, probability: 0.85, intake: IA({ incomeRange: "250k-500k", upcomingEvents: ["Marriage, divorce, or growing family"], recentTransactions: true, goal: "New baby and a home purchase" }) },
-  { id: "eng-p-boone", client: { id: "cl-boone", name: "Boone Hardware", kind: "business", referral: "Website", notes: "Fee not discussed yet.", inquiryDaysAgo: 1 }, template: "tpl-business", stage: "prospect", fee: null, probability: null, intake: IA({ returnTypes: ["1120S"], incomeRange: null, incomeSources: ["Self-employment or business income"], employees: 8, priorAdvisors3y: null, implementedAdvice: null, goal: "Not answered yet" }) },
+  { id: "eng-p-lindqvist", client: { id: "cl-lindqvist", name: "Lindqvist Architects", kind: "business", referral: "Client referral", notes: "Growing practice, two partners.", inquiryDaysAgo: 12 }, template: "tpl-strategy", stage: "screening", fee: 24000, probability: 0.75, effortHours: null, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income", "W-2 wages"], employees: 6, familyEmployees: false, assets: ["Primary residence", "Taxable brokerage accounts"], upcomingEvents: ["Starting or expanding a business"], currentStrategy: "Retirement plan contributions only", advisorContact: "yearly", goal: "Lower taxes as the practice grows" }), review: { recommendation: "take-on", summary: "Two-partner S corp, steady growth, has acted on past advice. Good fit for a strategy plan.", byId: "emp-priya" } },
+  { id: "eng-p-sloane", client: { id: "cl-sloane", name: "Sloane Capital Partners", kind: "business", referral: "Conference contact", notes: "Fund managers; wants year-end planning.", inquiryDaysAgo: 11 }, template: "tpl-strategy", stage: "screening", fee: 15000, probability: 0.6, effortHours: 17, intake: IA({ returnTypes: ["1065", "1040"], incomeRange: "over-1m", incomeSources: ["Investment income", "Self-employment or business income"], assets: ["Interest in a real estate partnership or other funds", "Private investments"], recentTransactions: true, currentStrategy: "Tax-loss harvesting", advisorContact: "quarterly", goal: "Year-end planning on fund income" }) },
+  { id: "eng-p-moreau", client: { id: "cl-moreau", name: "Claire Moreau", kind: "individual", referral: "Website", notes: "Sold rental property this year.", inquiryDaysAgo: 10 }, template: "tpl-mixed", stage: "screening", fee: 7200, probability: 0.8, intake: IA({ incomeRange: "250k-500k", incomeSources: ["W-2 wages", "Rental or real estate income"], assets: ["Primary residence", "Rental property"], recentTransactions: true, upcomingEvents: ["Sale of a business or real estate"], goal: "Tax on the rental sale" }), review: { recommendation: "take-on", summary: "Sold a rental this year; return plus planning fits. Documents look organized.", byId: "emp-marcus" } },
+  { id: "eng-p-abara", client: { id: "cl-abara", name: "Abara Logistics LLC", kind: "business", referral: "Banker referral", notes: "Multi-state payroll.", inquiryDaysAgo: 9 }, template: "tpl-business", stage: "screening", fee: 6800, probability: 0.85, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income"], employees: 24, familyEmployees: true, assets: ["Commercial real estate"], goal: "Multi-state payroll and filings" }) },
+  { id: "eng-p-fitz", client: { id: "cl-fitz", name: "Fitzgerald household", kind: "individual", referral: "Client referral", notes: "Straightforward W-2 return.", inquiryDaysAgo: 8 }, template: "tpl-individual", stage: "prospect", fee: 1500, probability: 0.9, intake: IA({ incomeRange: "100k-250k", goal: "Straightforward return" }) },
+  { id: "eng-p-castillo-full", name: "Tax strategy plan (full)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "Interested in entity and retirement planning. Two offer options.", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 32000, probability: 0.6, effortHours: 16, offerGroup: "castillo", intake: IA({ returnTypes: ["1065", "1040"], incomeRange: "over-1m", incomeSources: ["Self-employment or business income", "Investment income"], employees: 15, assets: ["Commercial real estate", "Taxable brokerage accounts"], upcomingEvents: ["Retirement or career change"], currentStrategy: "401(k) only", advisorContact: "yearly", goal: "Entity structure and retirement planning" }) },
+  { id: "eng-p-castillo-lite", name: "Strategy review (light)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 12000, probability: 0.8, effortHours: 9, offerGroup: "castillo" },
+  { id: "eng-p-wu", client: { id: "cl-wu", name: "Grace Wu", kind: "individual", referral: "Website", notes: "Freelance designer, quarterly estimates.", inquiryDaysAgo: 6 }, template: "tpl-quarterly", stage: "prospect", fee: 1200, probability: 0.9, intake: IA({ incomeRange: "100k-250k", incomeSources: ["Self-employment or business income"], hasAdvisor: false, advisorContact: "never", goal: "Get quarterly estimates right" }) },
+  { id: "eng-p-north", client: { id: "cl-north", name: "Northgate Holdings", kind: "business", referral: "Cold inquiry", notes: "Wants aggressive positions the firm may not support.", inquiryDaysAgo: 5 }, template: "tpl-strategy", stage: "screening", fee: 30000, probability: 0.5, eligibility: "needs-review", eligibilityNote: "", intake: IA({ returnTypes: ["1120", "1040"], incomeRange: "over-1m", incomeSources: ["Self-employment or business income", "Investment income"], assets: ["Private investments", "Cryptocurrency"], currentStrategy: "Wants aggressive positions", advisorContact: "ongoing", goal: "Pay as little tax as possible" }), review: { recommendation: "decline", summary: "Has switched CPAs several times and did not act on earlier recommendations. Wants positions we would not take.", byId: "emp-priya", checks: { changedAdvisorsOften: true, ignoredPastAdvice: true } } },
+  { id: "eng-p-delgado", client: { id: "cl-delgado", name: "Delgado Family Trust", kind: "individual", referral: "Client referral", notes: "Trust and individual returns.", inquiryDaysAgo: 4 }, template: "tpl-mixed", stage: "prospect", fee: 8500, probability: 0.7, intake: IA({ returnTypes: ["1040"], incomeRange: "250k-500k", incomeSources: ["Investment income", "Retirement distributions"], upcomingEvents: ["Large gift or inheritance"], goal: "Trust and estate questions" }) },
+  { id: "eng-p-harbor", client: { id: "cl-harbor", name: "Harbor Yoga Studio", kind: "business", referral: "Website", notes: "First-year S corporation.", inquiryDaysAgo: 3 }, template: "tpl-business", stage: "prospect", fee: 4200, probability: 0.8, intake: IA({ returnTypes: ["1120S"], incomeRange: "100k-250k", incomeSources: ["Self-employment or business income"], employees: 3, goal: "First-year S corporation filing" }) },
+  { id: "eng-p-iyer", client: { id: "cl-iyer", name: "Ravi Iyer", kind: "individual", referral: "Client referral", notes: "Equity compensation, wants planning.", inquiryDaysAgo: 2 }, template: "tpl-strategy", stage: "prospect", fee: 19000, probability: 0.7, intake: IA({ incomeRange: "500k-1m", incomeSources: ["W-2 wages", "Stock compensation"], assets: ["Taxable brokerage accounts"], upcomingEvents: ["Stock option exercise or major equity event"], currentStrategy: "None yet", goal: "Plan the option exercise" }) },
+  { id: "eng-p-vega", client: { id: "cl-vega", name: "Vega household", kind: "individual", referral: "Client referral", notes: "", inquiryDaysAgo: 2 }, template: "tpl-mixed", stage: "prospect", fee: 6200, probability: 0.85, intake: IA({ incomeRange: "250k-500k", upcomingEvents: ["Marriage, divorce, or growing family"], recentTransactions: true, goal: "New baby and a home purchase" }) },
+  { id: "eng-p-boone", client: { id: "cl-boone", name: "Boone Hardware", kind: "business", referral: "Website", notes: "Fee not discussed yet.", inquiryDaysAgo: 1 }, template: "tpl-business", stage: "prospect", fee: null, probability: null, intake: IA({ returnTypes: ["1120S"], incomeRange: null, incomeSources: ["Self-employment or business income"], employees: 8, goal: "Not answered yet" }) },
 ];
 
 export function seedAssumptions(at: string): Assumption[] {
@@ -266,9 +264,9 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
       completedAt: null,
       intake: s.intake ?? null,
       intakeReview: s.review
-        ? { ...s.review, at: `${addWorkdays(today, -1)}T15:30:00`, status: "submitted", ownerNote: null, decidedAt: null }
+        ? { checks: { changedAdvisorsOften: false, ignoredPastAdvice: false }, ...s.review, at: `${addWorkdays(today, -1)}T15:30:00`, status: "submitted", ownerNote: null, decidedAt: null }
         : s.intake && s.client.inquiryDaysAgo >= 4
-          ? { recommendation: "take-on", summary: `Good fit for a ${tpl.name.toLowerCase()}.`, byId: "emp-priya", at: `${addWorkdays(today, -3)}T11:00:00`, status: "approved", ownerNote: null, decidedAt: `${addWorkdays(today, -2)}T09:30:00` }
+          ? { recommendation: "take-on", summary: `Good fit for a ${tpl.name.toLowerCase()}.`, byId: "emp-priya", at: `${addWorkdays(today, -3)}T11:00:00`, status: "approved", checks: { changedAdvisorsOften: false, ignoredPastAdvice: false }, ownerNote: null, decidedAt: `${addWorkdays(today, -2)}T09:30:00` }
           : null,
     };
     engagements.push(e);
@@ -318,7 +316,7 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
     assumptions: seedAssumptions(at),
     plan: { horizonWeeks: 3, reserveShare: 0.15, capacityMode: "qualified", chargeLabor: false, baseline: "first-come" },
     reminders: { firstAfterDays: 3, everyDays: 4, maxReminders: 3, quietWeekends: true },
-    screening: { priorAdvisorsThreshold: 3 },
+    screening: { enabled: true },
     scenarios: [],
     activeScenarioId: "live",
     liveRun: null,
@@ -338,7 +336,8 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
     const open = out.tasks.filter((x) => x.engagementId === e.id && !["done", "canceled"].includes(x.state));
     const k = open.findIndex((x) => x.id === t.id);
     const spacing = e.serviceType === "advisory" ? 3 : 2;
-    t = { ...t, dueDate: addWorkdays(today, 2 + spacing * k + (e.id.length % 3)) };
+    void k;
+    void spacing;
     if (t.state === "waiting-client") {
       const opened = Math.max(1, Math.round(ago / 2));
       t = { ...t, history: t.history.map((h, i) => (i === t.history.length - 1 ? { ...h, at: `${addWorkdays(today, -opened)}T09:00:00` } : h)) };
@@ -360,8 +359,10 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
   out.notifications.sort((a, b) => (a.at < b.at ? 1 : -1));
   out.engagements = out.engagements.map((e) => {
     if (e.stage !== "active") return e;
-    const last = out.tasks.filter((t) => t.engagementId === e.id && t.dueDate).map((t) => t.dueDate!).sort().pop();
-    return { ...e, dueDate: last ?? e.dueDate };
+    // One target date per engagement, leaving room for its remaining steps.
+    const open = out.tasks.filter((t) => t.engagementId === e.id && !["done", "canceled"].includes(t.state));
+    const spacing = e.serviceType === "advisory" ? 3 : 2;
+    return { ...e, dueDate: addWorkdays(today, 3 + spacing * open.length + (e.id.length % 3)) };
   });
   return out;
 }
@@ -372,16 +373,16 @@ function addHistory(ws: Workspace) {
   const tplBiz = ws.templates.find((t) => t.id === "tpl-business")!;
   const tplStr = ws.templates.find((t) => t.id === "tpl-strategy")!;
   const rows: { tpl: EngagementTemplate; name: string; fee: number; startAgo: number; factor: number; clientWait: number; lead: string }[] = [
-    { tpl: tplInd, name: "Archer household", fee: 900, startAgo: 70, factor: 1.15, clientWait: 9, lead: "emp-marcus" },
-    { tpl: tplInd, name: "Bello family", fee: 950, startAgo: 66, factor: 0.95, clientWait: 3, lead: "emp-priya" },
-    { tpl: tplInd, name: "Chen and Ortiz", fee: 1000, startAgo: 60, factor: 1.3, clientWait: 12, lead: "emp-marcus" },
-    { tpl: tplInd, name: "Dawson household", fee: 900, startAgo: 55, factor: 1.05, clientWait: 5, lead: "emp-priya" },
-    { tpl: tplBiz, name: "Elm Street Cafe LLC", fee: 2700, startAgo: 64, factor: 1.25, clientWait: 10, lead: "emp-priya" },
-    { tpl: tplBiz, name: "Foster Plumbing Inc.", fee: 2900, startAgo: 52, factor: 1.1, clientWait: 6, lead: "emp-priya" },
-    { tpl: tplBiz, name: "Gable Studio LLC", fee: 2600, startAgo: 47, factor: 0.9, clientWait: 4, lead: "emp-marcus" },
-    { tpl: tplStr, name: "Hart Ventures", fee: 6800, startAgo: 75, factor: 1.2, clientWait: 8, lead: "emp-avery" },
-    { tpl: tplStr, name: "Ibarra Orthodontics", fee: 7000, startAgo: 58, factor: 1.35, clientWait: 11, lead: "emp-avery" },
-    { tpl: tplStr, name: "Jensen Family Office", fee: 6200, startAgo: 44, factor: 1.05, clientWait: 5, lead: "emp-avery" },
+    { tpl: tplInd, name: "Archer household", fee: 1700, startAgo: 70, factor: 1.15, clientWait: 9, lead: "emp-marcus" },
+    { tpl: tplInd, name: "Bello family", fee: 1800, startAgo: 66, factor: 0.95, clientWait: 3, lead: "emp-priya" },
+    { tpl: tplInd, name: "Chen and Ortiz", fee: 1900, startAgo: 60, factor: 1.3, clientWait: 12, lead: "emp-marcus" },
+    { tpl: tplInd, name: "Dawson household", fee: 1700, startAgo: 55, factor: 1.05, clientWait: 5, lead: "emp-priya" },
+    { tpl: tplBiz, name: "Elm Street Cafe LLC", fee: 4800, startAgo: 64, factor: 1.25, clientWait: 10, lead: "emp-priya" },
+    { tpl: tplBiz, name: "Foster Plumbing Inc.", fee: 5200, startAgo: 52, factor: 1.1, clientWait: 6, lead: "emp-priya" },
+    { tpl: tplBiz, name: "Gable Studio LLC", fee: 4600, startAgo: 47, factor: 0.9, clientWait: 4, lead: "emp-marcus" },
+    { tpl: tplStr, name: "Hart Ventures", fee: 19000, startAgo: 75, factor: 1.2, clientWait: 8, lead: "emp-avery" },
+    { tpl: tplStr, name: "Ibarra Orthodontics", fee: 21000, startAgo: 58, factor: 1.35, clientWait: 11, lead: "emp-avery" },
+    { tpl: tplStr, name: "Jensen Family Office", fee: 17500, startAgo: 44, factor: 1.05, clientWait: 5, lead: "emp-avery" },
   ];
   rows.forEach((r, i) => {
     const cid = `cl-hist-${i}`;

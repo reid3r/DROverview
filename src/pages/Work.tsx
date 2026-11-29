@@ -11,11 +11,11 @@ import type { Task, Workspace, Role } from "../domain/types";
 type Filter = "all" | "mine" | "due" | "waiting" | "unassigned";
 
 const GROUPS: { id: string; label: string; states: Task["state"][]; hint: string }[] = [
-  { id: "review", label: "Needs review", states: ["in-review"], hint: "Client submitted. Accept to unlock the next step." },
-  { id: "blocked", label: "Blocked", states: ["blocked"], hint: "Flagged by staff. Clear the blocker to continue." },
+  { id: "review", label: "Needs review", states: ["in-review"], hint: "" },
+  { id: "blocked", label: "Blocked", states: ["blocked"], hint: "" },
   { id: "progress", label: "In progress", states: ["in-progress"], hint: "" },
-  { id: "ready", label: "Ready", states: ["ready"], hint: "All earlier steps done." },
-  { id: "client", label: "Waiting on client", states: ["waiting-client"], hint: "Waiting time, not staff effort." },
+  { id: "ready", label: "Ready", states: ["ready"], hint: "" },
+  { id: "client", label: "Waiting on client", states: ["waiting-client"], hint: "" },
 ];
 
 export function WorkPage({ route }: { route: string[] }) {
@@ -53,6 +53,7 @@ function clientOf(ws: Workspace, t: Task) {
 
 function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; filter: Filter; setFilter: (f: Filter) => void }) {
   const me = role.kind !== "client" ? role.employeeId : null;
+  const dueOf = (t: Task) => t.dueDate ?? ws.engagements.find((e) => e.id === t.engagementId)?.dueDate ?? null;
   const active = new Set(ws.engagements.filter((e) => e.stage === "active").map((e) => e.id));
   const tasks = ws.tasks.filter((t) => active.has(t.engagementId) && !["done", "canceled", "not-ready"].includes(t.state));
   const filtered = tasks.filter((t) => {
@@ -61,7 +62,7 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
       case "mine":
         return who.id === me;
       case "due":
-        return !!t.dueDate && workdaysBetween(ws.today, t.dueDate) <= 3;
+        return !!dueOf(t) && workdaysBetween(ws.today, dueOf(t)!) <= 3;
       case "waiting":
         return t.state === "waiting-client";
       case "unassigned":
@@ -73,7 +74,7 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
   const counts: Record<Filter, number> = {
     all: tasks.length,
     mine: tasks.filter((t) => accountable(ws, t).id === me).length,
-    due: tasks.filter((t) => t.dueDate && workdaysBetween(ws.today, t.dueDate) <= 3).length,
+    due: tasks.filter((t) => dueOf(t) && workdaysBetween(ws.today, dueOf(t)!) <= 3).length,
     waiting: tasks.filter((t) => t.state === "waiting-client").length,
     unassigned: tasks.filter((t) => t.actor === "staff" && !t.assigneeId && t.state !== "in-review").length,
   };
@@ -97,7 +98,7 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
               <th>Step</th>
               <th>Next actor</th>
               <th className="num">Estimate</th>
-              <th>Due</th>
+              <th>Engagement due</th>
             </tr>
           </thead>
           <tbody>
@@ -109,7 +110,7 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
               </tr>
             )}
             {GROUPS.map((g) => {
-              const items = filtered.filter((t) => g.states.includes(t.state)).sort((a, b) => (a.dueDate ?? "9") < (b.dueDate ?? "9") ? -1 : 1);
+              const items = filtered.filter((t) => g.states.includes(t.state)).sort((a, b) => (dueOf(a) ?? "9") < (dueOf(b) ?? "9") ? -1 : 1);
               if (!items.length) return null;
               return (
                 <Fragment key={g.id}>
@@ -122,7 +123,7 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
                   {items.map((t) => {
                     const who = accountable(ws, t);
                     const { c } = clientOf(ws, t);
-                    const overdue = t.dueDate && t.dueDate < ws.today;
+                    const overdue = dueOf(t) && dueOf(t)! < ws.today;
                     return (
                       <tr key={t.id} className="clickable" tabIndex={0} onClick={() => go(`work/${t.id}`)} onKeyDown={(ev) => ev.key === "Enter" && go(`work/${t.id}`)}>
                         <td>
@@ -135,9 +136,9 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
                         </td>
                         <td className="num">{t.actor === "staff" ? hours(t.estimateMinutes / 60) : <span className="muted">–</span>}</td>
                         <td className="small">
-                          {t.dueDate ? (
+                          {dueOf(t) ? (
                             <span className={overdue ? "delta-down" : undefined}>
-                              {fmtDate(t.dueDate)} <span className="muted">({relDay(ws.today, t.dueDate)})</span>
+                              {fmtDate(dueOf(t))} <span className="muted">({relDay(ws.today, dueOf(t))})</span>
                             </span>
                           ) : (
                             <span className="muted">Not set</span>
@@ -307,8 +308,6 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
   const [reason, setReason] = useState("");
   const [mode, setMode] = useState<"none" | "block" | "return">("none");
   const qualified = ws.employees.filter((x) => x.active && (!t.skill || x.skills.includes(t.skill)));
-  const deps = t.dependsOn.map((d) => ws.tasks.find((x) => x.id === d)!).filter(Boolean);
-  const next = ws.tasks.filter((x) => x.dependsOn.includes(t.id));
   const rs = reminderStatus(ws, t);
   const isStaff = role.kind !== "client";
   const mineOrMgr = role.kind === "manager" || (role.kind === "staff" && (t.assigneeId === role.employeeId || !t.assigneeId));
@@ -320,7 +319,8 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
         <div className="row wrap" style={{ gap: 12 }}>
           <span className={`status ${stateClass(t.state, who.kind === "owner")}`}>{TASK_STATE_LABEL[t.state]}</span>
           {who.label && <span className="small">Next: <strong>{who.label}</strong></span>}
-          {t.dueDate && <span className="small muted">Due {fmtDate(t.dueDate, true)} ({relDay(ws.today, t.dueDate)})</span>}
+          {t.actor === "staff" && <span className="small muted">Estimate {hours(t.estimateMinutes / 60, 1)}</span>}
+          {e?.dueDate && <span className="small muted">Engagement due {fmtDate(e.dueDate)}</span>}
         </div>
 
         {t.state === "in-review" && t.request && (
@@ -422,20 +422,11 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
           </div>
         )}
 
-        <dl className="kv">
-          <dt>Skill</dt>
-          <dd>{t.actor === "client" ? "Client step" : ws.skills.find((s) => s.id === t.skill)?.name}</dd>
-          <dt>Estimate</dt>
-          <dd>{t.actor === "staff" ? hours(t.estimateMinutes / 60, 2) : "No staff time"}</dd>
-          {t.actualMinutes > 0 && (<><dt>Logged</dt><dd>{hours(t.actualMinutes / 60, 2)}</dd></>)}
-          <dt>Comes after</dt>
-          <dd>{deps.length ? deps.map((d) => `${d.name} (${TASK_STATE_LABEL[d.state].toLowerCase()})`).join(", ") : "Nothing"}</dd>
-          <dt>Unlocks</dt>
-          <dd>{next.map((x) => x.name).join(", ") || "Nothing"}</dd>
-          {Object.keys(t.scheduled).length > 0 && (<><dt>Scheduled</dt><dd>{Object.entries(t.scheduled).map(([d, h]) => `${fmtDate(d, true)} ${hours(h)}`).join(", ")}</dd></>)}
-        </dl>
-        <div>
-          <h3 style={{ marginBottom: 6 }}>History</h3>
+        {Object.keys(t.scheduled).length > 0 && (
+          <p className="small">Planned: {Object.entries(t.scheduled).map(([d, h]) => `${fmtDate(d, true)} ${hours(h)}`).join(", ")}</p>
+        )}
+        <details>
+          <summary className="small" style={{ cursor: "pointer" }}>History</summary>
           <ul className="timeline">
             {[...t.history].reverse().map((h, i) => (
               <li key={i}>
@@ -447,7 +438,7 @@ function TaskDrawer({ ws, role, t, onClose }: { ws: Workspace; role: Role; t: Ta
               </li>
             ))}
           </ul>
-        </div>
+        </details>
         <a className="small" href={`#/clients/${e?.id}`}>Open engagement</a>
       </div>
     </Drawer>

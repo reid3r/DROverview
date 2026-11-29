@@ -675,31 +675,43 @@ table.table {
 }
 .cell-edit {
   all: unset;
-  display: inline-block;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
   min-width: 64px;
-  padding: 3px 6px;
-  margin: -3px -6px;
-  border-radius: 5px;
+  min-height: 30px;
+  padding: 3px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
   cursor: text;
   font-variant-numeric: tabular-nums;
   text-align: right;
+  white-space: nowrap;
 }
 .cell-edit:hover {
-  background: var(--surface-sunk);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border-color: var(--accent);
 }
 .cell-edit:focus-visible {
   outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.cell-edit:disabled {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
 }
 .cell-edit.unknown {
   color: var(--text-3);
   font-style: italic;
 }
 .cell-edit.overridden {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .cell-input {
-  width: 96px;
+  width: 100px;
   text-align: right;
   min-height: 28px;
   padding: 2px 6px;
@@ -833,6 +845,7 @@ dl.kv dd {
   margin: 0;
 }
 dl.kv .cell-edit {
+  justify-content: flex-start;
   text-align: left;
 }
 
@@ -940,7 +953,7 @@ button.list-item:focus-visible {
 }
 .grid-main-side {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: var(--s5);
   align-items: start;
 }
@@ -1416,4 +1429,27 @@ h1 {
   border-radius: var(--r-lg);
   padding: 16px;
   background: var(--surface-2);
+}
+.rule-note {
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: var(--danger);
+  font-weight: 560;
+}
+.price-result {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.price-result .v {
+  font-size: 28px;
+}
+.table.dense th,
+.table.dense td {
+  padding-left: 10px;
+  padding-right: 10px;
 }

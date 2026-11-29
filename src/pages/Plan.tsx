@@ -6,15 +6,11 @@ import { updateEngagement } from "../domain/workflow";
 import { EditableNumber, Icon, money, hours, pct, plural, Spinner, Callout, Seg, UsageBar, go } from "../ui/components";
 import type { PlanRun, Workspace } from "../domain/types";
 import { PricingView } from "./PlanPricing";
-import { ScreeningView } from "./PlanScreening";
-import { ReserveView } from "./PlanReserve";
 import { HiringView } from "./PlanHiring";
 
 const SUB = [
-  { id: "", label: "Engagements" },
+  { id: "", label: "Which prospects" },
   { id: "pricing", label: "Pricing" },
-  { id: "screening", label: "Screening" },
-  { id: "reserve", label: "Capacity reserve" },
   { id: "hiring", label: "Hiring" },
 ];
 
@@ -36,8 +32,6 @@ export function PlanPage({ route }: { route: string[] }) {
       </nav>
       {sub === "" && <EngagementPlan />}
       {sub === "pricing" && <PricingView />}
-      {sub === "screening" && <ScreeningView />}
-      {sub === "reserve" && <ReserveView />}
       {sub === "hiring" && <HiringView />}
     </div>
   );
@@ -104,10 +98,10 @@ function EngagementPlan() {
       <div className="card">
         <div className="toolbar">
           <label className="label" htmlFor="scenario">
-            Scenario
+            Data
           </label>
           <select id="scenario" className="input compact" style={{ width: "auto" }} value={ws.activeScenarioId} onChange={(e) => switchScenario(e.target.value)}>
-            <option value="live">Live data</option>
+            <option value="live">Current data</option>
             {ws.scenarios.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -124,7 +118,7 @@ function EngagementPlan() {
                 setNewName("");
               }}
             >
-              <input className="input compact" autoFocus aria-label="Scenario name" placeholder="e.g. Owner takes a week off" value={newName} onChange={(e) => setNewName(e.target.value)} style={{ width: 220 }} />
+              <input className="input compact" autoFocus aria-label="Scenario name" placeholder="Name, e.g. Priya on leave" value={newName} onChange={(e) => setNewName(e.target.value)} style={{ width: 220 }} />
               <button className="btn sm primary" type="submit">
                 Save copy
               </button>
@@ -134,18 +128,18 @@ function EngagementPlan() {
             </form>
           ) : (
             <button className="btn sm" onClick={() => setNaming(true)}>
-              <Icon name="copy" size={16} /> Copy as scenario
+              <Icon name="copy" size={16} /> New what-if
             </button>
           )}
           {scenario && (
             <button className="btn sm ghost danger" onClick={() => deleteScenario(scenario.id)}>
-              Delete scenario
+              Delete what-if
             </button>
           )}
           <div className="spacer" />
-          <span className="label" style={{ marginLeft: 12 }}>Horizon</span>
+          <span className="label" style={{ marginLeft: 12 }}>Planning period</span>
           <EditableNumber label="Planning horizon in weeks" value={view.plan.horizonWeeks} format={(v) => `${v} weeks`} min={1} max={26} onCommit={(v) => v !== null && editPlanSettings({ horizonWeeks: Math.round(v) })} />
-          <span className="label" style={{ marginLeft: 12 }}>Reserve</span>
+          <span className="label" style={{ marginLeft: 12 }}>Time held back</span>
           <EditableNumber label="Share of productive hours held in reserve" value={view.plan.reserveShare} scale={100} format={(v) => pct(v)} min={0} max={90} onCommit={(v) => v !== null && editPlanSettings({ reserveShare: v })} />
         </div>
         <div className="toolbar" style={{ borderBottom: 0 }}>
@@ -153,14 +147,14 @@ function EngagementPlan() {
             label="Capacity model"
             value={view.plan.capacityMode}
             options={[
-              { value: "qualified", label: "By qualification" },
-              { value: "pooled", label: "Pooled hours" },
+              { value: "qualified", label: "By each person's skills" },
+              { value: "pooled", label: "All hours together" },
             ]}
             onChange={(v) => editPlanSettings({ capacityMode: v })}
           />
           <label className="row small" style={{ gap: 6 }}>
             <input type="checkbox" checked={view.plan.chargeLabor} onChange={(e) => editPlanSettings({ chargeLabor: e.target.checked })} />
-            Subtract loaded labor cost
+            Subtract salary cost
           </label>
           <label className="row small" style={{ gap: 6 }}>
             Compare with
@@ -173,17 +167,17 @@ function EngagementPlan() {
           <div className="spacer" />
           <button className="btn primary" onClick={() => runPlan()} disabled={busy || built.candidates.length === 0} aria-busy={busy}>
             {busy ? <Spinner /> : <Icon name="play" size={16} />}
-            {busy ? "Solving" : run && !stale ? "Run again" : "Run plan"}
+            {busy ? "Working" : run && !stale ? "Update recommendation" : "Get recommendation"}
           </button>
         </div>
         {!isLive && (
           <div style={{ padding: "0 12px 12px" }}>
-            <Callout kind="accent">Scenario: changes here do not affect live data.</Callout>
+            <Callout kind="accent">What-if: changes here do not affect current data.</Callout>
           </div>
         )}
         {view.plan.capacityMode === "pooled" && (
           <div style={{ padding: "0 12px 12px" }}>
-            <Callout kind="warning">Pooled hours ignore who can do what. Use only as a rough check.</Callout>
+            <Callout kind="warning">"All hours together" ignores who can do what. Use only as a rough check.</Callout>
           </div>
         )}
       </div>
@@ -195,7 +189,7 @@ function EngagementPlan() {
           <div className="summary-row">
             <div className="metric">
               <div className="v">{money(run.objective)}</div>
-              <div className="l">Expected contribution from {plural(run.selectedIds.length, "selected prospect")}</div>
+              <div className="l">Expected value of the {plural(run.selectedIds.length, "recommended prospect")}</div>
             </div>
             {delta !== null && (
               <div className="metric">
@@ -205,7 +199,7 @@ function EngagementPlan() {
             )}
             <div className="metric">
               <div className="v">{binding.length ? binding.map((x) => x.name.split(" ")[0]).join(" + ") : "None"}</div>
-              <div className="l">{binding.length ? `Limiting capacity · ${binding.map((x) => `${hours(x.used, 0)} of ${hours(x.capacity, 0)}`).join(", ")}` : "Limiting capacity"}</div>
+              <div className="l">{binding.length ? `Limited by their time · ${binding.map((x) => `${hours(x.used, 0)} of ${hours(x.capacity, 0)}`).join(", ")}` : "Nothing limits it"}</div>
             </div>
           </div>
         </div>
@@ -216,7 +210,7 @@ function EngagementPlan() {
         {/* Candidate table */}
         <div className="card">
           <div className="table-wrap">
-            <table className="table">
+            <table className="table dense">
               <thead>
                 <tr>
                   <th style={{ width: 36 }}>
@@ -225,8 +219,8 @@ function EngagementPlan() {
                   <th>Prospect</th>
                   <th>Recommendation</th>
                   <th className="num">Fee</th>
-                  <th className="num">Chance</th>
-                  <th className="num">Expected</th>
+                  <th className="num">Chance they sign</th>
+                  <th className="num">Expected value</th>
                   <th className="num">Hours</th>
                 </tr>
               </thead>
@@ -272,14 +266,17 @@ function EngagementPlan() {
                           {o ? (
                             <span className={`status ${isSel ? "s-ready" : o.kind === "not-selected" ? "s-muted" : "s-risk"}`}>{KIND_LABEL[o.kind] ?? o.kind}</span>
                           ) : (
-                            <span className="muted small">{run ? "Run again to update" : "–"}</span>
+                            <span className="muted small">–</span>
+                          )}
+                          {e.intakeReview?.status === "submitted" && e.intakeReview.recommendation !== "take-on" && (
+                            <div className="sub" style={{ color: "var(--danger)" }}>Staff say {e.intakeReview.recommendation === "decline" ? "decline" : "get more info"}</div>
                           )}
                         </td>
                         <td className="num">
                           <EditableNumber label={`Fee for ${c.clientName}`} value={e.fee} format={(v) => money(v)} onCommit={(v) => edit(e.id, { fee: v === null ? null : Math.round(v) })} overridden={!!ov[e.id]?.fee} />
                         </td>
                         <td className="num">
-                          <EditableNumber label={`Chance ${c.clientName} signs`} value={e.probability} scale={100} max={100} allowEmpty format={(v) => (v === null ? "Assume 100%" : pct(v))} onCommit={(v) => edit(e.id, { probability: v })} overridden={ov[e.id]?.probability !== undefined} />
+                          <EditableNumber label={`Chance ${c.clientName} signs`} value={e.probability} scale={100} max={100} allowEmpty format={(v) => (v === null ? "100%" : pct(v))} onCommit={(v) => edit(e.id, { probability: v })} overridden={ov[e.id]?.probability !== undefined} />
                         </td>
                         <td className="num">{money(c.value)}</td>
                         <td className="num">
@@ -326,7 +323,7 @@ function EngagementPlan() {
           <div className="drawer-foot" style={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
             {isLive && run && !stale && run.status === "optimal" && role.kind === "manager" && (
               <button className="btn primary" disabled={approved.length === 0} onClick={() => applyPlan(approved)}>
-                <Icon name="check" size={16} /> Move {plural(approved.length, "approved prospect")} to proposal
+                <Icon name="check" size={16} /> Send proposals to {plural(approved.length, "prospect")}
               </button>
             )}
           </div>
@@ -336,7 +333,7 @@ function EngagementPlan() {
         <div className="stack-lg">
           <div className="card card-pad">
             <div className="section-title">
-              <h2>Capacity in this horizon</h2>
+              <h2>Team hours available</h2>
             </div>
             <div className="stack" style={{ gap: 14 }}>
               {built.capacity.map((cl) => {
@@ -374,7 +371,7 @@ function EngagementPlan() {
           <ScenarioCompare />
           <div className="card card-pad">
             <button className="btn ghost" style={{ padding: 0 }} onClick={() => setShowModel((s) => !s)} aria-expanded={showModel}>
-              <Icon name={showModel ? "down" : "chevron"} size={16} /> How the model works
+              <Icon name={showModel ? "down" : "chevron"} size={16} /> How the recommendation works
             </button>
             {showModel && <ModelExplainer />}
           </div>
@@ -386,17 +383,15 @@ function EngagementPlan() {
 
 
 function RunStatus({ run, stale, busy }: { run: PlanRun | null; stale: boolean; busy: boolean }) {
-  if (busy) return <Callout kind="accent">Solving. The interface stays usable while the optimizer runs.</Callout>;
-  if (!run) return <Callout>No plan yet for these inputs. Run the plan to get a recommendation.</Callout>;
+  if (busy) return <Callout kind="accent">Working out the best combination.</Callout>;
+  if (!run) return <Callout>Click Get recommendation to see which prospects fit your team's time.</Callout>;
   if (stale)
     return (
-      <Callout kind="warning">
-        Inputs changed since the last run at {run.at.slice(11, 16)}. The recommendation below is hidden until you run the plan again.
-      </Callout>
+      <Callout kind="warning">Something changed. Click Update recommendation.</Callout>
     );
   return (
     <p className="small muted" role="status">
-      {run.status === "optimal" ? "Optimal" : run.status} · {run.at.slice(11, 16)} · {run.solves} solver runs · {run.millis} ms
+      {run.status === "optimal" ? "Best combination found" : run.status} · {run.at.slice(11, 16)}
     </p>
   );
 }
@@ -450,15 +445,15 @@ function ScenarioCompare() {
     return (
       <div className="card card-pad">
         <div className="section-title">
-          <h2>Compare scenarios</h2>
+          <h2>What-ifs</h2>
         </div>
-        <p className="small muted">No scenarios yet.</p>
+        <p className="small muted">Use "New what-if" to test changes, like someone on leave, without changing current data.</p>
       </div>
     );
   return (
     <div className="card">
       <div className="card-pad" style={{ paddingBottom: 8 }}>
-        <h2 style={{ fontSize: 15.5 }}>Compare scenarios</h2>
+        <h2 style={{ fontSize: 15.5 }}>What-ifs</h2>
       </div>
       <table className="table">
         <thead>
@@ -485,22 +480,14 @@ function ScenarioCompare() {
 function ModelExplainer() {
   return (
     <div className="stack small" style={{ marginTop: 10, gap: 10 }}>
-      <p>
-        <strong>Goal.</strong> Maximize the expected contribution of the new work you take on.
-      </p>
-      <p>
-        <strong>Decisions.</strong> For each prospect, take it on or not (yes or no, no partial engagements). For each skill an engagement needs, how many hours each qualified person covers.
-      </p>
-      <p>
-        <strong>Limits.</strong> Nobody works more than their net hours. Work that needs a skill goes only to people who have it. Active engagements are always included. At most one option per offer group. Your Require and Exclude choices are respected.
-      </p>
-      <p>
-        <strong>Method.</strong> A mixed-integer program solved exactly with the HiGHS solver. Ties go to the plan that uses fewer hours. Each recommendation is explained by re-solving with that prospect flipped.
-      </p>
-      <p className="muted">
-        Limits of the model: hours are totals for the horizon, so day-by-day timing is checked separately on the Work page. Chance of signing scales expected value, but hours are reserved in full to protect commitments.
-      </p>
-      <a href="#/settings/model">Full formulation and validation</a>
+      <p>It checks every combination of prospects and picks the one worth the most that your team can actually do.</p>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>
+        <li>Current clients always come first.</li>
+        <li>Nobody is booked past their available hours.</li>
+        <li>Work only goes to people with the right skills, and every deliverable keeps time for your approval.</li>
+        <li>Expected value = (fee − direct costs) × chance they sign.</li>
+      </ul>
+      <a href="#/settings/model">Technical details</a>
     </div>
   );
 }

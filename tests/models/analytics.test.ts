@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { priceFloor, fullCost, feeView, compareFees } from "../../src/models/pricing";
+import { priceFloor, fullCost, feeView, compareFees, suggestFee } from "../../src/models/pricing";
 import { rollback, validateTree, routingTree, criteria, type TreeNode } from "../../src/models/decisionTree";
 import { solveReserve, expectedMismatch } from "../../src/models/newsvendor";
 import { simulate, runDeterministic, mulberry32, sampleTriangular, type SimInput } from "../../src/models/simulation";
@@ -23,6 +23,17 @@ describe("pricing", () => {
     expect(v.contribution).toBe(860);
     expect(v.fullyLoadedProfit).toBe(410);
     expect(v.contribution - v.fullyLoadedProfit).toBe(b.laborCost + b.overhead);
+  });
+  it("value-based fee: 25% of $50,000 savings is $12,500, never below the cost floor", () => {
+    const a = suggestFee(50000, 0.25, 3000);
+    expect(a.fee).toBe(12500);
+    expect(a.basis).toBe("value");
+    expect(a.clientKeeps).toBe(37500);
+    const b = suggestFee(8000, 0.25, 3000);
+    expect(b.fee).toBe(3000);
+    expect(b.basis).toBe("floor");
+    expect(() => suggestFee(1000, 1.5, 0)).toThrow();
+    expect(() => suggestFee(-1, 0.2, 0)).toThrow();
   });
   it("compares finite fee options by expected contribution", () => {
     const r = compareFees([{ id: "a", label: "a", fee: 1000, acceptProbability: 0.8 }, { id: "b", label: "b", fee: 1400, acceptProbability: 0.5 }], 100, 10);

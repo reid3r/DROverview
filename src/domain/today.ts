@@ -83,24 +83,25 @@ export function todayItems(ws: Workspace, role: Role, scope: "mine" | "team" = r
       const waited = Math.max(0, workdaysBetween(sub, ws.today));
       add({ ...base, id: `rev:${t.id}`, kind: "review", title: `${cn}: ${t.name}`, detail: waited === 0 ? "Submitted today" : `Submitted ${plural(waited, "day")} ago`, due: addWorkdays(sub, 1), who: whoKind, whoLabel: who.label });
     }
-    if (t.dueDate && !["done", "canceled", "not-ready"].includes(t.state) && (team || mine)) {
-      const d = workdaysBetween(ws.today, t.dueDate);
+    const due = t.dueDate ?? ws.engagements.find((e) => e.id === t.engagementId)?.dueDate ?? null;
+    if (due && !["done", "canceled", "not-ready", "waiting-client"].includes(t.state) && (team || mine)) {
+      const d = workdaysBetween(ws.today, due);
       const ld = late.get(t.id);
       if (d < 0 || (d <= 1 && t.state !== "in-progress") || ld) {
-        add({ ...base, id: `due:${t.id}`, kind: "deadline", title: `${cn}: ${t.name}`, detail: ld ? `Schedule finishes it ${plural(ld, "day")} late` : who.label || "Nobody assigned", due: t.dueDate, who: whoKind, whoLabel: who.label || "Unassigned" });
+        add({ ...base, id: `due:${t.id}`, kind: "deadline", title: `${cn}: ${t.name}`, detail: ld ? `Schedule finishes it ${plural(ld, "day")} late` : `Engagement due · ${who.label || "nobody assigned"}`, due, who: whoKind, whoLabel: who.label || "Unassigned" });
       }
     }
     if (team && t.state === "ready" && t.actor === "staff" && !t.assigneeId) {
-      add({ ...base, id: `asg:${t.id}`, kind: "unassigned", title: `${cn}: ${t.name}`, detail: `${Math.round(t.estimateMinutes / 6) / 10} h`, due: t.dueDate, who: "unassigned", whoLabel: "Unassigned" });
+      add({ ...base, id: `asg:${t.id}`, kind: "unassigned", title: `${cn}: ${t.name}`, detail: `${Math.round(t.estimateMinutes / 6) / 10} h`, due, who: "unassigned", whoLabel: "Unassigned" });
     }
     if (!team && t.assigneeId === me && (t.state === "ready" || t.state === "in-progress")) {
-      add({ ...base, id: `mine:${t.id}`, kind: "mine", title: `${cn}: ${t.name}`, detail: t.state === "in-progress" ? "In progress" : "Ready", due: t.dueDate, who: whoKind, whoLabel: who.label });
+      add({ ...base, id: `mine:${t.id}`, kind: "mine", title: `${cn}: ${t.name}`, detail: t.state === "in-progress" ? "In progress" : "Ready", due, who: whoKind, whoLabel: who.label });
     }
     if (t.state === "waiting-client" && (team || ws.engagements.find((e) => e.id === t.engagementId)?.leadId === me)) {
       const opened = [...t.history].reverse().find((h) => h.state === "waiting-client")?.at.slice(0, 10) ?? ws.today;
       const waited = workdaysBetween(opened, ws.today);
       const rs = reminderStatus(ws, t);
-      if (rs.due || waited >= 5) add({ ...base, id: `cl:${t.id}`, kind: "client", title: `${cn}: ${t.name}`, detail: `Waiting ${plural(waited, "day")}${rs.due ? " · reminder due" : ""}`, due: t.dueDate, who: "client", whoLabel: cn });
+      if (rs.due || waited >= 5) add({ ...base, id: `cl:${t.id}`, kind: "client", title: `${cn}: ${t.name}`, detail: `Waiting ${plural(waited, "day")}${rs.due ? " · reminder due" : ""}`, due, who: "client", whoLabel: cn });
     }
   }
 
@@ -129,7 +130,7 @@ export function todayItems(ws: Workspace, role: Role, scope: "mine" | "team" = r
     if (evaluable > 0) {
       const run = ws.liveRun;
       const stale = !run || run.inputHash !== selectionHashSafe(ws);
-      add({ id: "plan", kind: "decide", title: `${plural(evaluable, "prospect")} to decide on`, detail: stale ? (run ? "Plan out of date" : "Plan not run") : `Plan selects ${run!.selectedIds.length}`, due: null, who: "owner", whoLabel: "You", link: "plan" });
+      add({ id: "plan", kind: "decide", title: `${plural(evaluable, "prospect")} to decide on`, detail: stale ? (run ? "Recommendation out of date" : "No recommendation yet") : `${run!.selectedIds.length} recommended`, due: null, who: "owner", whoLabel: "You", link: "plan" });
     }
     for (const e of ws.engagements.filter((x) => x.stage === "proposal")) {
       const c = ws.clients.find((x) => x.id === e.clientId);

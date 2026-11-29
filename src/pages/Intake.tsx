@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, useStore } from "../app/store";
 import { submitIntakeReview, decideIntakeReview } from "../domain/workflow";
-import { screenIntake, INCOME_LABEL, CONTACT_LABEL, REC_LABEL } from "../domain/screening";
+import { ruleFlag, INCOME_LABEL, CONTACT_LABEL, REC_LABEL } from "../domain/screening";
 import { fmtDate } from "../domain/dates";
 import { Callout, Empty, Seg, go, Icon } from "../ui/components";
 import type { Engagement, IntakeReview, Workspace } from "../domain/types";
@@ -54,7 +54,6 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 export function IntakePanel({ ws, e }: { ws: Workspace; e: Engagement }) {
   const role = useStore((s) => s.role);
   const i = e.intake;
-  const flags = screenIntake(i, ws.screening);
   const rev = e.intakeReview;
   const c = ws.clients.find((x) => x.id === e.clientId);
   if (!i) return <Empty title="No intake answers yet" />;
@@ -65,12 +64,6 @@ export function IntakePanel({ ws, e }: { ws: Workspace; e: Engagement }) {
         <h2 style={{ fontSize: 18 }}>{c?.name}</h2>
         <span className="muted small">Received {fmtDate(c?.inquiryDate ?? null)}</span>
       </div>
-      {flags.map((f) => (
-        <Callout key={f.text} kind={f.level === "decline" ? "danger" : "warning"}>
-          {f.level === "decline" ? "Screening rule: " : ""}
-          {f.text}
-        </Callout>
-      ))}
       <dl className="kv">
         <Row label="Returns filed">{list(i.returnTypes)}</Row>
         <Row label="Income">{i.incomeRange ? INCOME_LABEL[i.incomeRange] : ""}</Row>
@@ -81,9 +74,7 @@ export function IntakePanel({ ws, e }: { ws: Workspace; e: Engagement }) {
         <Row label="Next 12 to 24 months">{list(i.upcomingEvents)}</Row>
         <Row label="Current strategy">{i.currentStrategy}</Row>
         <Row label="Current CPA">{i.hasAdvisor === null ? "" : i.hasAdvisor ? `Yes, talks ${i.advisorContact ? CONTACT_LABEL[i.advisorContact].toLowerCase() : "unknown"}` : "No"}</Row>
-        <Row label="Advisors in 3 years">{i.priorAdvisors3y === null ? "" : String(i.priorAdvisors3y)}</Row>
-        <Row label="Acted on past advice">{i.implementedAdvice === null ? "" : { yes: "Yes", partly: "Partly", no: "No" }[i.implementedAdvice]}</Row>
-        <Row label="Main goal">{i.goal}</Row>
+        <Row label="Biggest concern or goal">{i.goal}</Row>
       </dl>
       <ReviewBox ws={ws} e={e} rev={rev} isOwner={role.kind === "manager"} />
     </div>
@@ -95,6 +86,8 @@ function ReviewBox({ ws, e, rev, isOwner }: { ws: Workspace; e: Engagement; rev:
   const [summary, setSummary] = useState(rev?.status === "returned" ? rev.summary : "");
   const [note, setNote] = useState("");
   const [returning, setReturning] = useState(false);
+  const [checks, setChecks] = useState(rev?.checks ?? { changedAdvisorsOften: false, ignoredPastAdvice: false });
+  const flag = ruleFlag(rev && rev.status !== "returned" ? rev.checks : checks);
   const by = ws.employees.find((x) => x.id === rev?.byId)?.name;
 
   if (rev && rev.status !== "returned") {
@@ -107,6 +100,7 @@ function ReviewBox({ ws, e, rev, isOwner }: { ws: Workspace; e: Engagement; rev:
           <span className={`kind ${rev.status === "approved" ? "kind-intake" : "kind-review"}`}>{rev.status === "approved" ? "Approved" : "Waiting for owner"}</span>
         </div>
         <p style={{ marginTop: 8 }}>{rev.summary}</p>
+        {flag && <p className="rule-note">{flag === "decline" ? "Changed advisors often and did not act on past advice. Your rule: usually decline." : rev.checks.changedAdvisorsOften ? "Has changed advisors often." : "Did not act on past advice."}</p>}
         {isOwner && rev.status === "submitted" && !returning && (
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn primary" onClick={() => act((w, r) => decideIntakeReview(w, r, e.id, true), { success: "Approved.", undoLabel: "approve" })}>
@@ -126,9 +120,13 @@ function ReviewBox({ ws, e, rev, isOwner }: { ws: Workspace; e: Engagement; rev:
   }
   if (isOwner && !rev) return <p className="muted small">Waiting for a staff recommendation.</p>;
   return (
-    <form className="review-box stack" onSubmit={(ev) => { ev.preventDefault(); act((w, r) => submitIntakeReview(w, r, e.id, { recommendation: rec, summary }), { success: "Sent to the owner for approval." }); }}>
+    <form className="review-box stack" onSubmit={(ev) => { ev.preventDefault(); act((w, r) => submitIntakeReview(w, r, e.id, { recommendation: rec, summary, checks }), { success: "Sent to the owner for approval." }); }}>
       {rev?.status === "returned" && <Callout kind="warning">Owner: {rev.ownerNote}</Callout>}
-      <span className="label">Your recommendation</span>
+      <span className="label">From your conversation</span>
+      <label className="row small"><input type="checkbox" checked={checks.changedAdvisorsOften} onChange={(ev) => setChecks({ ...checks, changedAdvisorsOften: ev.target.checked })} /> Has changed CPAs or tax strategists often</label>
+      <label className="row small"><input type="checkbox" checked={checks.ignoredPastAdvice} onChange={(ev) => setChecks({ ...checks, ignoredPastAdvice: ev.target.checked })} /> Did not act on earlier recommendations</label>
+      {flag === "decline" && <p className="rule-note">Owner's rule: usually decline.</p>}
+      <span className="label" style={{ marginTop: 6 }}>Your recommendation</span>
       <Seg label="Recommendation" value={rec} onChange={setRec} options={[{ value: "take-on", label: "Take on" }, { value: "more-info", label: "More info" }, { value: "decline", label: "Decline" }]} />
       <label className="label" htmlFor={`sum-${e.id}`}>Summary for the owner</label>
       <textarea id={`sum-${e.id}`} className="input" rows={3} maxLength={600} value={summary} onChange={(ev) => setSummary(ev.target.value)} />

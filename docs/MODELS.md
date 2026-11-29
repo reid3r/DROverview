@@ -40,10 +40,13 @@ Each ready staff step j gets one owner (`w_je`), hours per person per working da
 ## 3. Pricing (P1) — `pricing.ts`
 Contribution = fee − direct expenses. Full cost = Σ hours × loaded rate + direct expenses + overhead per hour × hours (method stated). Floor = full cost ÷ (1 − target margin), margin in [0, 1). Fee options compared by expected contribution under user-stated acceptance chances (a sensitivity, not "optimal pricing"). Tests: $600 at 25% → $800; margins ≥ 1 or < 0 rejected; contribution − fully loaded profit = labor + overhead.
 
-## 4. Screening decision tree (P1) — `decisionTree.ts`
+## 3b. Value-based fee — `pricing.ts` `suggestFee`
+Fixed fee = estimated first-year tax savings × your share, never below the cost floor. Agreed up front, not contingent on results. Test: $50,000 × 25% = $12,500; with $8,000 savings the $3,000 floor applies.
+
+## 4. Screening decision tree (P1, not shown in the app) — `decisionTree.ts`
 Routes: full consultation, short screen first, refer out. Rollback from terminal values; probabilities validated to sum to 1; consistency warning when the screen implies more fits than the overall rate. Maximin and minimax regret shown when probabilities are not trusted. Tests: spec routing fixture (EV 300 vs 120), umbrella example, Lucky Strike criteria from the course slides.
 
-## 5. Capacity reserve (P1) — `newsvendor.ts`
+## 5. Capacity reserve (P1, not shown in the app) — `newsvendor.ts`
 Reserve Q owner hours before uncertain late advisory demand D. Minimize `E[Cu (D − Q)+ + Co (Q − D)+]` by exact enumeration of every whole hour up to available capacity; ties pick the smallest Q; critical ratio reported as a cross-check. Tests: demand 10/20/30 at .25/.5/.25, Cu 3, Co 1: Q = 20 and 30 tie at 10, choose 20; capacity cap; zero-cost endpoints.
 
 ## 6. Hiring simulation (P1) — `simulation.ts`

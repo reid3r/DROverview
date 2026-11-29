@@ -100,9 +100,6 @@ export interface IntakeAnswers {
   currentStrategy: string;
   hasAdvisor: boolean | null;
   advisorContact: "never" | "yearly" | "quarterly" | "ongoing" | null;
-  /** Screening additions: how many CPAs or strategists in the last 3 years, and whether past advice was implemented. */
-  priorAdvisors3y: number | null;
-  implementedAdvice: "yes" | "partly" | "no" | null;
   goal: string;
 }
 
@@ -113,6 +110,8 @@ export interface IntakeReview {
   byId: string;
   at: string;
   status: "submitted" | "approved" | "returned";
+  /** What the reviewer learned talking to the prospect (not on the form). */
+  checks: { changedAdvisorsOften: boolean; ignoredPastAdvice: boolean };
   ownerNote: string | null;
   decidedAt: string | null;
 }
@@ -232,9 +231,8 @@ export interface PlanSettings {
 }
 
 export interface ScreeningSettings {
-  /** Flag prospects with at least this many CPAs or strategists in the last 3 years... */
-  priorAdvisorsThreshold: number;
-  /** ...who also did not implement earlier advice. Both together suggest "Not eligible"; either alone, owner review. */
+  /** Reserved for owner-defined screening rules. */
+  enabled: boolean;
 }
 
 export interface ReminderSettings {

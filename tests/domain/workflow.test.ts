@@ -4,7 +4,7 @@ import { buildSelection, buildSchedule, capacityLines } from "../../src/domain/p
 import { solveSelection, baselineSelection } from "../../src/models/selection";
 import { solveSchedule } from "../../src/models/schedule";
 import { submitIntakeReview, decideIntakeReview } from "../../src/domain/workflow";
-import { screenIntake } from "../../src/domain/screening";
+import { ruleFlag } from "../../src/domain/screening";
 import { clientSubmit, reviewAccept, reviewReturn, completeTask, startTask, assignTask, sendReminder, addProspect, setStage, updateEngagement, WorkflowError, recomputeStates } from "../../src/domain/workflow";
 import { todayItems } from "../../src/domain/today";
 import { parseCsv, mapImportRows } from "../../src/domain/csvImport";
@@ -194,14 +194,12 @@ describe("individual accounts and team view", () => {
 });
 
 describe("intake review and screening rule", () => {
-  it("flags a volatile advisor history with advice not implemented", () => {
+  it("the owner's rule: both checks suggest decline, one alone flags review, none is clean", () => {
     const ws = seedWorkspace(TODAY);
     const north = ws.engagements.find((e) => e.id === "eng-p-north")!;
-    expect(screenIntake(north.intake, ws.screening).some((f) => f.level === "decline")).toBe(true);
-    const fitz = ws.engagements.find((e) => e.id === "eng-p-fitz")!;
-    expect(screenIntake(fitz.intake, ws.screening)).toEqual([]);
-    const many = { ...fitz.intake!, priorAdvisors3y: 3, implementedAdvice: "yes" as const };
-    expect(screenIntake(many, ws.screening)[0].level).toBe("review"); // either alone: owner review, not decline
+    expect(ruleFlag(north.intakeReview?.checks)).toBe("decline");
+    expect(ruleFlag({ changedAdvisorsOften: true, ignoredPastAdvice: false })).toBe("review");
+    expect(ruleFlag({ changedAdvisorsOften: false, ignoredPastAdvice: false })).toBeNull();
   });
 
   it("staff recommend, the owner approves, and eligibility follows the approved recommendation", () => {

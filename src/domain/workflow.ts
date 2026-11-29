@@ -48,7 +48,7 @@ export function templateTotalMinutes(tpl: EngagementTemplate): number {
   return tpl.tasks.filter((t) => t.actor === "staff").reduce((s, t) => s + t.minutes, 0);
 }
 
-export function instantiateTasks(e: Engagement, tpl: EngagementTemplate, start: ISODate): Task[] {
+export function instantiateTasks(e: Engagement, tpl: EngagementTemplate, _start: ISODate): Task[] {
   const mins = scaledMinutes(tpl, e.effortOverrideMinutes);
   const idFor = (key: string) => `${e.id}--${key}`;
   return tpl.tasks.map((tt) => ({
@@ -63,7 +63,8 @@ export function instantiateTasks(e: Engagement, tpl: EngagementTemplate, start: 
     state: "not-ready" as TaskState,
     assigneeId: null,
     locked: false,
-    dueDate: tt.dueOffsetDays !== null ? addWorkdays(start, tt.dueOffsetDays) : null,
+    // Steps have no dates of their own; the engagement has one target date (set when it starts).
+    dueDate: null,
     dependsOn: tt.dependsOn.map(idFor),
     blockedReason: null,
     request: tt.request ? { kind: tt.request.kind, title: tt.name, instructions: tt.request.instructions, options: tt.request.options, submission: null, returnReason: null } : null,
@@ -368,13 +369,12 @@ export function setStage(ws: Workspace, role: Role, engagementId: string, stage:
     const tpl = ws.templates.find((tp) => tp.id === e.templateId);
     next = {
       ...next,
-      engagements: next.engagements.map((x) => (x.id === engagementId ? { ...x, startDate: ws.today, leadId: x.leadId ?? defaultLead(ws, e) } : x)),
+      engagements: next.engagements.map((x) =>
+        x.id === engagementId
+          ? { ...x, startDate: ws.today, dueDate: x.dueDate ?? addWorkdays(ws.today, Math.max(10, ...(tpl?.tasks.map((k) => k.dueOffsetDays ?? 0) ?? [10]))), leadId: x.leadId ?? defaultLead(ws, e) }
+          : x,
+      ),
       clients: next.clients.map((c: Client) => (c.id === e.clientId ? { ...c, status: "active" } : c)),
-      tasks: next.tasks.map((t) => {
-        if (t.engagementId !== engagementId) return t;
-        const off = tpl?.tasks.find((k) => k.key === t.key)?.dueOffsetDays;
-        return { ...t, dueDate: off !== undefined && off !== null ? addWorkdays(ws.today, off) : t.dueDate };
-      }),
     };
     next = recomputeStates(next);
     next = announceNewClientRequests(ws, next);
@@ -496,7 +496,7 @@ export function submitIntakeReview(
   ws: Workspace,
   role: Role,
   engagementId: string,
-  r: { recommendation: "take-on" | "decline" | "more-info"; summary: string },
+  r: { recommendation: "take-on" | "decline" | "more-info"; summary: string; checks?: { changedAdvisorsOften: boolean; ignoredPastAdvice: boolean } },
 ): Workspace {
   if (role.kind === "client") throw new WorkflowError("Not allowed.");
   const e = ws.engagements.find((x) => x.id === engagementId);
@@ -508,7 +508,7 @@ export function submitIntakeReview(
   if (summary.length < 10) throw new WorkflowError("Write a short summary for the owner.");
   if (summary.length > 600) throw new WorkflowError("Keep the summary under 600 characters.");
   const who = roleLabel(ws, role);
-  const review = { recommendation: r.recommendation, summary, byId: role.employeeId, at: stamp(ws), status: "submitted" as const, ownerNote: null, decidedAt: null };
+  const review = { recommendation: r.recommendation, summary, byId: role.employeeId, at: stamp(ws), status: "submitted" as const, checks: r.checks ?? { changedAdvisorsOften: false, ignoredPastAdvice: false }, ownerNote: null, decidedAt: null };
   let next: Workspace = {
     ...ws,
     engagements: ws.engagements.map((x) => (x.id === engagementId ? { ...x, intakeReview: review, stage: x.stage === "prospect" ? "screening" : x.stage } : x)),

@@ -5,7 +5,7 @@ import { candidateInfo, remainingHoursBySkill, totalHours } from "../domain/plan
 import { currentRun, selectionHash } from "../app/planActions";
 import { templateTotalMinutes, scaledMinutes } from "../domain/workflow";
 import { STAGE_LABEL, SERVICE_LABEL, TASK_STATE_LABEL, stateClass } from "../domain/labels";
-import { fmtDate, relDay } from "../domain/dates";
+import { fmtDate } from "../domain/dates";
 import { Drawer, EditableNumber, Icon, money, hours, pct, go, SortHeader, Callout, Empty, CAN_DOWNLOAD } from "../ui/components";
 import type { Engagement, Workspace, EngagementStage } from "../domain/types";
 import { parseCsv, mapImportRows, type ImportRow } from "../domain/csvImport";
@@ -388,9 +388,9 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
       footer={footer}
       tabs={
         <div className="tabs" role="tablist">
-          {(["overview", ...(e.intake ? (["intake"] as const) : []), "workflow", "history"] as const).map((t) => (
+          {(["overview", ...(e.intake ? (["intake"] as const) : []), ...(["active", "completed"].includes(e.stage) ? (["workflow"] as const) : []), "history"] as const).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {t === "overview" ? "Overview" : t === "intake" ? "Intake" : t === "workflow" ? `Workflow (${tasks.filter((x) => x.state === "done").length}/${tasks.length})` : "History"}
+              {t === "overview" ? "Overview" : t === "intake" ? "Intake" : t === "workflow" ? `Steps (${tasks.filter((x) => x.state === "done").length}/${tasks.length})` : "History"}
             </button>
           ))}
         </div>
@@ -429,7 +429,7 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
                 <span key={s} className="tag">{ws.skills.find((k) => k.id === s)?.name ?? s} {hours(h)}</span>
               ))}
             </dd>
-            <dt>Due</dt>
+            <dt>Target date</dt>
             <dd>
               <input type="date" className="input compact" style={{ width: 170 }} value={e.dueDate ?? ""} aria-label="Due date" disabled={!manager} onChange={(ev) => upd({ dueDate: ev.target.value || null })} />
             </dd>
@@ -471,16 +471,16 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
               </tr>
             </thead>
             <tbody>
-              {tasks.map((t) => {
+              {tasks.map((t, idx) => {
                 const who = accountable(ws, t);
                 return (
                   <tr key={t.id} className={e.stage === "active" ? "clickable" : undefined} onClick={() => e.stage === "active" && go(`work/${t.id}`)}>
                     <td>
-                      <div className="primary-cell" style={{ fontWeight: 560 }}>{t.name}</div>
-                      <div className="sub">
-                        {t.actor === "client" ? "Client step" : ws.skills.find((s) => s.id === t.skill)?.name}
-                        {t.dueDate ? ` · due ${fmtDate(t.dueDate)} (${relDay(ws.today, t.dueDate)})` : ""}
+                      <div className="primary-cell" style={{ fontWeight: 560 }}>
+                        <span className="muted" style={{ marginRight: 8 }}>{idx + 1}</span>
+                        {t.name}
                       </div>
+                      <div className="sub">{t.actor === "client" ? "Client" : ws.skills.find((s) => s.id === t.skill)?.name}</div>
                     </td>
                     <td>
                       <span className={`status ${stateClass(t.state, who.kind === "owner")}`}>{TASK_STATE_LABEL[t.state]}</span>
@@ -497,7 +497,7 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
                           disabled={!manager || t.state === "done"}
                         />
                       ) : (
-                        <span className="muted small">No staff time</span>
+                        <span className="muted small">–</span>
                       )}
                     </td>
                   </tr>

@@ -60,7 +60,7 @@ export async function runPlan(): Promise<void> {
       else next = { ...w, scenarios: w.scenarios.map((s) => (s.id === w.activeScenarioId ? { ...s, lastRun: run } : s)) };
       return next;
     });
-    if (result.status === "optimal") toast(`Plan ready in ${Math.max(1, Math.round(result.millis))} ms (${result.solves} solver runs).`, "success");
+    if (result.status === "optimal") toast("Recommendation ready.", "success");
     else toast(result.message, "error");
   } catch (e) {
     toast(`The optimizer could not run: ${e instanceof Error ? e.message : String(e)}`, "error");

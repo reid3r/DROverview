@@ -73,41 +73,41 @@ try {
   // 1. Plan: run optimizer and check the known demo answer
   await page.goto(`${BASE}#/plan`);
   t0 = Date.now();
-  await page.getByRole("button", { name: "Run plan" }).click();
-  await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: "Get recommendation" }).click();
+  await page.getByText(/^Expected value of the/).waitFor({ timeout: 20000 });
   const planMs = Date.now() - t0;
   check("Plan runs in the browser", true, `${planMs} ms including worker start`);
-  check("Plan objective matches the validated domain result", await page.getByText("$37,495").first().isVisible());
+  check("Plan objective matches the validated domain result", await page.getByText("$99,050").first().isVisible());
   check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
-  check("Limiting resource explained", await page.getByText(/^Limiting capacity · /).isVisible());
+  check("Limiting resource explained", await page.getByText(/^Limited by their time · /).isVisible());
   await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
 
   // 2. Edit an input and see the result go stale
   await page.getByRole("button", { name: /Fee for Grace Wu/ }).click();
   await page.getByRole("textbox", { name: /Fee for Grace Wu/ }).fill("2600");
   await page.keyboard.press("Enter");
-  check("Editing an input marks the plan stale", await page.getByText(/Inputs changed since the last run/).isVisible());
-  await page.getByRole("button", { name: "Run plan" }).click();
-  await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
-  check("Rerun after edit gives a current plan", await page.getByText(/^Optimal · /).isVisible());
+  check("Editing an input marks the plan stale", await page.getByText(/Something changed\. Click Update recommendation/).isVisible());
+  await page.getByRole("button", { name: "Get recommendation" }).click();
+  await page.getByText(/^Expected value of the/).waitFor({ timeout: 20000 });
+  check("Rerun after edit gives a current plan", await page.getByText(/^Best combination found · /).isVisible());
 
   // 3. Scenario: copy, reduce owner hours, run, compare; live data untouched
-  await page.getByRole("button", { name: "Copy as scenario" }).click();
+  await page.getByRole("button", { name: "New what-if" }).click();
   await page.getByRole("textbox", { name: "Scenario name" }).fill("Owner at 30 h");
   await page.getByRole("button", { name: "Save copy" }).click();
   await page.getByRole("button", { name: /Avery Morgan weekly hours/ }).click();
   await page.getByRole("textbox", { name: /Avery Morgan weekly hours/ }).fill("30");
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Run plan" }).click();
-  await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
-  const compareRows = await page.locator("table:has-text('Compare') tbody tr, .card:has(h2:text('Compare scenarios')) tbody tr").count();
+  await page.getByRole("button", { name: "Get recommendation" }).click();
+  await page.getByText(/^Expected value of the/).waitFor({ timeout: 20000 });
+  const compareRows = await page.locator("table:has-text('Compare') tbody tr, .card:has(h2:text('What-ifs')) tbody tr").count();
   check("Scenario comparison lists live and scenario", compareRows >= 2, `${compareRows} rows`);
   await page.screenshot({ path: `${SHOTS}/02-scenario.png`, fullPage: true });
-  await page.locator("#scenario").selectOption({ label: "Live data" });
+  await page.locator("#scenario").selectOption({ label: "Current data" });
   check("Live data still has original owner hours", await page.getByRole("button", { name: /Avery Morgan weekly hours: 50 h\/week/ }).isVisible());
 
   // 4. Apply the approved plan (live)
-  const applyBtn = page.getByRole("button", { name: /Move \d+ approved prospects? to proposal/ });
+  const applyBtn = page.getByRole("button", { name: /Send proposals to \d+ prospects?/ });
   check("Apply button available on live data with a current run", await applyBtn.isVisible());
   await applyBtn.click();
   await page.getByText(/Moved \d+ to proposal/).waitFor();
@@ -193,7 +193,7 @@ try {
 
   // 9. Plan shows stale after workflow changes, never a silent old result
   await page.goto(`${BASE}#/plan`);
-  const stale = (await page.getByText(/Inputs changed since the last run/).count()) + (await page.getByText(/No plan yet/).count());
+  const stale = (await page.getByText(/Something changed\. Click Update recommendation/).count()) + (await page.getByText(/Click Get recommendation/).count());
   check("Old plan is flagged as stale after real changes", stale > 0);
 
   // 10. Reset
@@ -209,8 +209,8 @@ try {
     await page.waitForTimeout(250);
   }
   await page.goto(`${BASE}#/plan/hiring`);
-  await page.getByRole("button", { name: "Run simulation" }).click();
-  await page.getByText(/trials, seed/).waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: "Compare options" }).click();
+  await page.getByText("Typical result").waitFor({ timeout: 20000 });
   check("Hiring simulation runs", true);
   check("No page errors during the journey", errors.length === 0, errors.slice(0, 3).join(" | "));
 } catch (e) {

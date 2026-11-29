@@ -1,25 +1,16 @@
 /**
- * Intake screening rules. Rules only flag; the owner decides.
- * Owner rule: a volatile history with other CPAs or strategists, combined with not implementing
- * earlier recommendations, makes an otherwise profitable prospect a poor fit.
+ * Intake screening. The questionnaire does not ask about past advisors, so the reviewer records
+ * two things from talking with the prospect. The owner's rule: someone who has changed CPAs or
+ * strategists often and did not act on earlier advice is usually not a fit. Rules only flag;
+ * the owner decides.
  */
-import type { IntakeAnswers, ScreeningSettings } from "./types";
+import type { IntakeAnswers, IntakeReview } from "./types";
 
-export interface ScreeningFlag {
-  level: "decline" | "review";
-  text: string;
-}
-
-export function screenIntake(i: IntakeAnswers | null, s: ScreeningSettings): ScreeningFlag[] {
-  if (!i) return [];
-  const flags: ScreeningFlag[] = [];
-  const many = i.priorAdvisors3y !== null && i.priorAdvisors3y >= s.priorAdvisorsThreshold;
-  const ignored = i.implementedAdvice === "no";
-  if (many && ignored) flags.push({ level: "decline", text: `${i.priorAdvisors3y} advisors in 3 years and past advice not implemented` });
-  else if (many) flags.push({ level: "review", text: `${i.priorAdvisors3y} advisors in 3 years` });
-  else if (ignored) flags.push({ level: "review", text: "Past advice not implemented" });
-  if (i.priorAdvisors3y === null || i.implementedAdvice === null) flags.push({ level: "review", text: "Advisor history not answered" });
-  return flags;
+export function ruleFlag(checks: IntakeReview["checks"] | null | undefined): "decline" | "review" | null {
+  if (!checks) return null;
+  if (checks.changedAdvisorsOften && checks.ignoredPastAdvice) return "decline";
+  if (checks.changedAdvisorsOften || checks.ignoredPastAdvice) return "review";
+  return null;
 }
 
 export const INCOME_LABEL: Record<NonNullable<IntakeAnswers["incomeRange"]>, string> = {

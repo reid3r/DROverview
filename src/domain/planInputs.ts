@@ -230,11 +230,12 @@ export function buildSchedule(ws: Workspace): BuiltSchedule {
     const t = byId.get(id)!;
     const remaining = t.state === "in-progress" ? Math.max(t.estimateMinutes - t.actualMinutes, 15) : t.estimateMinutes;
     let due: number | null = null;
-    if (t.dueDate) {
-      const k = days.indexOf(t.dueDate);
+    const dueDate = t.dueDate ?? ws.engagements.find((e) => e.id === t.engagementId)?.dueDate ?? null;
+    if (dueDate) {
+      const k = days.indexOf(dueDate);
       if (k >= 0) due = k;
-      else if (t.dueDate < days[0]) due = 0; // already overdue: as soon as possible (reported)
-      else if (t.dueDate <= days[days.length - 1]) due = Math.max(0, workdaysBetween(days[0], t.dueDate));
+      else if (dueDate < days[0]) due = 0; // already overdue: as soon as possible (reported)
+      else if (dueDate <= days[days.length - 1]) due = Math.max(0, workdaysBetween(days[0], dueDate));
     }
     tasks.push({
       id: t.id,

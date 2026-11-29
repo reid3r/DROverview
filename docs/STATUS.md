@@ -9,7 +9,7 @@ _Last updated: November 2026 (initial build)._
 - Light and dark themes, phone layouts without horizontal scroll, reduced motion, keyboard-operable editable cells.
 
 ## Tests (run on this build)
-- `npm run check`: 103 passed (models, domain workflow, accounts and views, CSV, WCAG contrast for 17 pairs in both themes).
+- `npm run check`: 104 passed (models, domain workflow, accounts and views, CSV, WCAG contrast for 17 pairs in both themes).
 - `npm run e2e` against `npm run preview`: 33 passed, 0 failed (now includes staff intake recommendation and owner approval). Covers sign-in, owner team view, plan run and known result ($30,572, +$925 vs first come), stale on edit, scenario isolation, apply plan, signing, client submission, no fees or other clients in the portal, cross-client denial, staff My work vs Team, lead review unlocks the next step, schedule proposal and approval, stale plan after changes, reset, all P1 views, no page errors.
 
 ## Changes after owner review (Nov 28)
@@ -24,6 +24,13 @@ _Last updated: November 2026 (initial build)._
 - Approval: staff draft strategies and returns; every deliverable ends in an owner approval step. The owner's account no longer does preparation or technical review. In the demo, staff time (preparation) now limits the plan, matching the interview.
 - Branding: firm logo and name load from git-ignored `private/brand/` (logo.png, brand.json) and never enter the public repo or the shared link. Theme follows the firm website: white, Roboto, blue #1C67A4, logo green accent, 4 px buttons.
 - Removed "synthetic" labels from client notes.
+
+## Changes after review (Nov 29, second pass)
+- Intake shows only questions from the firm's form. Advisor history is not on the form, so the staff reviewer ticks two boxes from the conversation (changed advisors often; did not act on earlier advice); both ticked flags the owner's rule.
+- Prospects have no workflow tab; steps exist only once a client signs. Steps are numbered without invented dates; each engagement has one target date, which the scheduler and Today use.
+- Plain wording: "Get recommendation", "Chance they sign", "Expected value", "What-if". Editable values look like input boxes.
+- Fees resized for higher-wealth clients (still fictional, editable). Pricing now suggests a fixed fee from the client's estimated tax savings and your share, never below the cost floor. Not a contingent fee.
+- Plan tabs reduced to Which prospects, Pricing, Hiring. The screening decision tree and newsvendor reserve models remain in `src/models` with tests but are no longer shown.
 
 ## Hosting
 - Private share link (claude.ai artifact): built with `npm run build:share` from `dist-artifact/`. Private to the owner until shared from its Share menu with named people. File exports are hidden in this build because the host blocks downloads. Not yet verified in the hosted frame: that the solver worker and WebAssembly load there.
