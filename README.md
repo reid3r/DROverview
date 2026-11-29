@@ -1,3 +1,5 @@
+<p align="center"><img src="brand/logo.png" alt="DR Tax & Financial Advisors" width="160"></p>
+
 # DROverview
 
 Decision support and connected workflow for a small tax and advisory practice. Built for a Johns Hopkins Carey Business School Business Analytics group project.
