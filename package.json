@@ -10,7 +10,8 @@
     "typecheck": "tsc",
     "e2e": "node tests/e2e/journey.mjs http://localhost:4173/ test-results/e2e",
     "check": "tsc && vitest run",
-    "build:share": "tsc && VITE_NO_DOWNLOADS=1 VITE_NO_BRAND=1 vite build --outDir dist-artifact --emptyOutDir && node scripts/make-share-page.mjs"
+    "build:share": "tsc && VITE_NO_DOWNLOADS=1 VITE_NO_BRAND=1 vite build --outDir dist-artifact --emptyOutDir && node scripts/make-share-page.mjs",
+    "context": "node scripts/context.mjs"
   },
   "repository": {
     "type": "git",

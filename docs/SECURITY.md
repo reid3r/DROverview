@@ -4,7 +4,7 @@
 - Fictional data only. Stored in the visitor's own browser (`localStorage`); nothing is sent to a server, and there is no analytics.
 - Sign-in is an email and password form. Every demo account uses the password `demo`, checked in the browser. Permission rules are enforced in the domain functions so the behavior is realistic, but anyone with the browser can change local data. **The demo is not a secure system and must not hold real client information.**
 - Messages and reminders are logged as simulated. File "uploads" choose a named sample; no file is read or stored.
-- Private reference material (interview, course files, private spec) lives in `private/` and file types like PDF/PPTX/DOCX are git-ignored.
+- The repository is private (Nov 29). Private reference material (interview, course files, original spec) still lives in `private/`, and PDF/PPTX/DOCX files are git-ignored. Never commit secrets: CI needs none.
 
 ## Gate before any real client data (pilot)
 1. Server-side authentication for every person (password + MFA, or SSO), session security, rate limits.
