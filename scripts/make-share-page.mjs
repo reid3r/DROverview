@@ -10,7 +10,7 @@ writeFileSync(
 <meta name="description" content="DROverview: decision support and workflow for a small tax and advisory practice. Demo with fictional data." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="${css}" />
 <div id="root"></div>
 <noscript>DROverview needs JavaScript to run.</noscript>

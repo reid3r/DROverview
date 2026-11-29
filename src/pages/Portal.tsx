@@ -3,6 +3,7 @@ import { act, useStore, signOut } from "../app/store";
 import { clientSubmit } from "../domain/workflow";
 import { fmtDate, relDay } from "../domain/dates";
 import { Icon, Callout } from "../ui/components";
+import { BrandMark } from "../ui/Brand";
 import type { Task, Workspace } from "../domain/types";
 
 /**
@@ -46,9 +47,8 @@ export function PortalPage({ clientId }: { clientId: string | undefined }) {
 
       <div className="portal">
         <div className="portal-head">
-          <div className="brand-mark" aria-hidden>DR</div>
           <div style={{ flex: 1 }}>
-            <div className="small muted">{ws.firmName}</div>
+            <BrandMark size={44} />
           </div>
           {role.kind !== "client" ? (
             <button className="btn ghost" onClick={() => history.back()}>Back to firm view</button>

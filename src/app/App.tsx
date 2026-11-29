@@ -11,18 +11,21 @@ import { SettingsPage } from "../pages/Settings";
 import { PortalPage } from "../pages/Portal";
 import { warmSolver } from "./solverClient";
 import { SignInPage } from "../pages/SignIn";
+import { IntakePage } from "../pages/Intake";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { BrandMark } from "../ui/Brand";
 import { Seg } from "../ui/components";
 
 const NAV = [
   { id: "today", label: "Today", icon: "today" },
+  { id: "intake", label: "Intake", icon: "file" },
   { id: "clients", label: "Clients", icon: "clients" },
   { id: "work", label: "Work", icon: "work" },
   { id: "plan", label: "Plan", icon: "plan" },
   { id: "performance", label: "Performance", icon: "performance" },
 ] as const;
 
-const STAFF_NAV = new Set(["today", "work"]);
+const STAFF_NAV = new Set(["today", "intake", "work"]);
 
 export function App() {
   const route = useHashRoute();
@@ -65,11 +68,14 @@ export function App() {
     );
   }
 
-  const nav = role.kind === "staff" ? NAV.filter((n) => STAFF_NAV.has(n.id)) : NAV;
+  const nav = role.kind === "staff" ? NAV.filter((n) => STAFF_NAV.has(n.id)) : NAV.filter((n) => n.id !== "intake");
   let page;
   switch (section) {
     case "clients":
       page = <ClientsPage route={route} />;
+      break;
+    case "intake":
+      page = <IntakePage route={route} />;
       break;
     case "work":
       page = <WorkPage route={route} />;
@@ -90,15 +96,7 @@ export function App() {
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Main">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden>
-            DR
-          </div>
-          <div>
-            <div className="brand-name">DROverview</div>
-            <div className="brand-sub">{ws.firmName}</div>
-          </div>
-        </div>
+        <BrandMark size={40} />
         <nav className="nav">
           {nav.map((n) => (
             <a key={n.id} href={`#/${n.id}`} aria-current={section === n.id ? "page" : undefined}>

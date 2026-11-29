@@ -9,6 +9,7 @@ import { fmtDate, relDay } from "../domain/dates";
 import { Drawer, EditableNumber, Icon, money, hours, pct, go, SortHeader, Callout, Empty, CAN_DOWNLOAD } from "../ui/components";
 import type { Engagement, Workspace, EngagementStage } from "../domain/types";
 import { parseCsv, mapImportRows, type ImportRow } from "../domain/csvImport";
+import { IntakePanel } from "./Intake";
 
 type View = "prospects" | "active" | "archived";
 const VIEW_STAGES: Record<View, EngagementStage[]> = {
@@ -340,7 +341,7 @@ function ImportPreview({ rows }: { rows: ImportRow[] }) {
 
 function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; onClose: () => void }) {
   const role = useStore((s) => s.role);
-  const [tab, setTab] = useState<"overview" | "workflow" | "history">(e.stage === "active" ? "workflow" : "overview");
+  const [tab, setTab] = useState<"overview" | "intake" | "workflow" | "history">(e.stage === "active" ? "workflow" : e.intakeReview?.status === "submitted" ? "intake" : "overview");
   const c = ws.clients.find((x) => x.id === e.clientId)!;
   const info = candidateInfo(ws, e);
   const tasks = ws.tasks.filter((t) => t.engagementId === e.id);
@@ -387,9 +388,9 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
       footer={footer}
       tabs={
         <div className="tabs" role="tablist">
-          {(["overview", "workflow", "history"] as const).map((t) => (
+          {(["overview", ...(e.intake ? (["intake"] as const) : []), "workflow", "history"] as const).map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {t === "overview" ? "Overview" : t === "workflow" ? `Workflow (${tasks.filter((x) => x.state === "done").length}/${tasks.length})` : "History"}
+              {t === "overview" ? "Overview" : t === "intake" ? "Intake" : t === "workflow" ? `Workflow (${tasks.filter((x) => x.state === "done").length}/${tasks.length})` : "History"}
             </button>
           ))}
         </div>
@@ -458,6 +459,7 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
           {c.notes && <p className="small muted">{c.notes}</p>}
         </div>
       )}
+      {tab === "intake" && <IntakePanel ws={ws} e={e} />}
       {tab === "workflow" && (
         <div className="stack">
           <table className="table">

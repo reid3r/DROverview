@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useStore, setRole } from "../app/store";
 import { accounts, signInCheck, DEMO_PASSWORD } from "../domain/accounts";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { BrandMark, hasBrand, brandName, brandLogo } from "../ui/Brand";
 
 export function SignInPage() {
   const ws = useStore((s) => s.ws);
@@ -22,9 +23,8 @@ export function SignInPage() {
         <ThemeToggle />
       </div>
       <main className="signin-card">
-        <div className="row" style={{ gap: 10, marginBottom: 28 }}>
-          <div className="brand-mark" aria-hidden>DR</div>
-          <div className="brand-name">DROverview</div>
+        <div className="signin-brand">
+          {hasBrand ? <img src={brandLogo} alt={brandName ?? ""} className="signin-logo" /> : <BrandMark size={40} />}
         </div>
         <h1>Sign in</h1>
         <form className="stack" style={{ gap: 14, marginTop: 20 }} onSubmit={submit} noValidate>

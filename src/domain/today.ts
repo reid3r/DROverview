@@ -9,7 +9,7 @@ import { accountable, reminderStatus } from "./workflow";
 import { workdaysBetween, addWorkdays } from "./dates";
 import { selectionHashSafe } from "./todayHelpers";
 
-export type TodayKind = "review" | "deadline" | "unassigned" | "mine" | "client" | "decide";
+export type TodayKind = "review" | "deadline" | "intake" | "unassigned" | "mine" | "client" | "decide";
 
 export interface TodayItem {
   id: string;
@@ -26,13 +26,14 @@ export interface TodayItem {
 
 export const KIND_LABEL: Record<TodayKind, string> = {
   review: "Review",
+  intake: "Intake",
   deadline: "Deadline",
   unassigned: "Unassigned",
   mine: "Your task",
   client: "Waiting on client",
   decide: "Decision",
 };
-const KIND_ORDER: TodayKind[] = ["review", "deadline", "unassigned", "mine", "client", "decide"];
+const KIND_ORDER: TodayKind[] = ["review", "deadline", "intake", "unassigned", "mine", "client", "decide"];
 
 export type Bucket = "overdue" | "today" | "week" | "later" | "none";
 export const BUCKET_LABEL: Record<Bucket, string> = { overdue: "Overdue", today: "Today", week: "Next 5 working days", later: "Later", none: "No date" };
@@ -103,7 +104,22 @@ export function todayItems(ws: Workspace, role: Role, scope: "mine" | "team" = r
     }
   }
 
+  // Intake questionnaires waiting for a staff recommendation (target: 2 working days after inquiry)
+  if (team || role.kind === "staff") {
+    for (const e of ws.engagements) {
+      if (!["prospect", "screening"].includes(e.stage) || !e.intake) continue;
+      if (e.intakeReview && e.intakeReview.status !== "returned") continue;
+      const c = ws.clients.find((x) => x.id === e.clientId);
+      add({ id: `intake:${e.id}`, kind: "intake", title: `${c?.name}: ${e.name}`, detail: e.intakeReview?.status === "returned" ? `Sent back: ${e.intakeReview.ownerNote ?? ""}` : "Recommend take on, decline or more info", due: addWorkdays(c?.inquiryDate ?? ws.today, 2), who: "staff", whoLabel: "Staff", link: `intake/${e.id}`, engagementId: e.id });
+    }
+  }
+
   if (role.kind === "manager") {
+    for (const e of ws.engagements.filter((x) => x.intakeReview?.status === "submitted")) {
+      const c = ws.clients.find((x) => x.id === e.clientId);
+      const by = ws.employees.find((x) => x.id === e.intakeReview!.byId)?.name.split(" ")[0] ?? "Staff";
+      add({ id: `appr:${e.id}`, kind: "decide", title: `Approve intake: ${c?.name}`, detail: `${by} recommends: ${e.intakeReview!.recommendation === "take-on" ? "take on" : e.intakeReview!.recommendation === "decline" ? "decline" : "more information"}`, due: null, who: "owner", whoLabel: "You", link: `clients/${e.id}`, engagementId: e.id });
+    }
     const open = ws.engagements.filter((e) => e.stage === "prospect" || e.stage === "screening");
     for (const e of open.filter((x) => x.fee === null)) {
       const c = ws.clients.find((x) => x.id === e.clientId);

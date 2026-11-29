@@ -3,6 +3,8 @@ import { seedWorkspace } from "../../src/domain/seed";
 import { buildSelection, buildSchedule, capacityLines } from "../../src/domain/planInputs";
 import { solveSelection, baselineSelection } from "../../src/models/selection";
 import { solveSchedule } from "../../src/models/schedule";
+import { submitIntakeReview, decideIntakeReview } from "../../src/domain/workflow";
+import { screenIntake } from "../../src/domain/screening";
 import { clientSubmit, reviewAccept, reviewReturn, completeTask, startTask, assignTask, sendReminder, addProspect, setStage, updateEngagement, WorkflowError, recomputeStates } from "../../src/domain/workflow";
 import { todayItems } from "../../src/domain/today";
 import { parseCsv, mapImportRows } from "../../src/domain/csvImport";
@@ -35,16 +37,17 @@ describe("demo data and plan", () => {
     }
   });
 
-  it("the demo plan is optimal, the owner limits it, and it beats first-come", async () => {
+  it("the demo plan is optimal, staff time limits it, and it beats first-come", async () => {
     const ws = seedWorkspace(TODAY);
     const b = buildSelection(ws);
     const r = await solveSelection(solver, b.input);
     expect(r.status).toBe("optimal");
     const base = await baselineSelection(solver, b.input, "first-come");
     expect(r.objective).toBeGreaterThanOrEqual(base.objective);
-    const sloane = r.outcomes.find((o) => o.id === "eng-p-sloane")!;
-    expect(sloane.selected).toBe(false);
-    expect(sloane.extraHoursToAdd?.[0].resourceId).toBe("emp-avery");
+    expect(r.objective).toBeGreaterThan(base.objective);
+    const harbor = r.outcomes.find((o) => o.id === "eng-p-harbor")!;
+    expect(harbor.selected).toBe(false);
+    expect(harbor.extraHoursToAdd?.[0].resourceId).toBe("emp-marcus");
     // unknown fee is excluded, not treated as $0
     expect(b.excluded.map((x) => x.engagement.id)).toContain("eng-p-boone");
     expect(b.input.candidates.find((c) => c.id === "eng-p-boone")).toBeUndefined();
@@ -187,5 +190,35 @@ describe("individual accounts and team view", () => {
     const ws = seedWorkspace(TODAY);
     expect(() => reviewAccept(ws, marcus, "eng-brennan--financials")).toThrow(/lead or the owner/);
     expect(reviewAccept(ws, owner, "eng-brennan--financials").tasks.find((t) => t.id === "eng-brennan--financials")?.state).toBe("done");
+  });
+});
+
+describe("intake review and screening rule", () => {
+  it("flags a volatile advisor history with advice not implemented", () => {
+    const ws = seedWorkspace(TODAY);
+    const north = ws.engagements.find((e) => e.id === "eng-p-north")!;
+    expect(screenIntake(north.intake, ws.screening).some((f) => f.level === "decline")).toBe(true);
+    const fitz = ws.engagements.find((e) => e.id === "eng-p-fitz")!;
+    expect(screenIntake(fitz.intake, ws.screening)).toEqual([]);
+    const many = { ...fitz.intake!, priorAdvisors3y: 3, implementedAdvice: "yes" as const };
+    expect(screenIntake(many, ws.screening)[0].level).toBe("review"); // either alone: owner review, not decline
+  });
+
+  it("staff recommend, the owner approves, and eligibility follows the approved recommendation", () => {
+    let ws = seedWorkspace(TODAY);
+    const marcus: Role = { kind: "staff", employeeId: "emp-marcus" };
+    expect(() => submitIntakeReview(ws, marcus, "eng-p-harbor", { recommendation: "take-on", summary: "short" })).toThrow(/summary/);
+    ws = submitIntakeReview(ws, marcus, "eng-p-harbor", { recommendation: "take-on", summary: "Simple W-2 return, organized, good fit." });
+    expect(ws.engagements.find((e) => e.id === "eng-p-harbor")!.stage).toBe("screening");
+    expect(todayItems(ws, owner, "team").some((i) => i.id === "appr:eng-p-harbor")).toBe(true);
+    expect(() => decideIntakeReview(ws, marcus, "eng-p-harbor", true)).toThrow(/owner/);
+    // Owner approves the decline recommendation for Northgate: it becomes ineligible for the plan
+    ws = decideIntakeReview(ws, owner, "eng-p-north", true);
+    expect(ws.engagements.find((e) => e.id === "eng-p-north")!.eligibility).toBe("ineligible");
+    expect(buildSelection(ws).input.candidates.find((c) => c.id === "eng-p-north")!.eligible).toBe(false);
+    // Sending back needs a note and reopens it for staff
+    expect(() => decideIntakeReview(ws, owner, "eng-p-harbor", false)).toThrow(/Say what/);
+    ws = decideIntakeReview(ws, owner, "eng-p-harbor", false, "Check the 1099s");
+    expect(todayItems(ws, marcus, "mine").some((i) => i.id === "intake:eng-p-harbor")).toBe(true);
   });
 });

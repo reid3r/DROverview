@@ -77,7 +77,7 @@ try {
   await page.getByText("Expected contribution from").waitFor({ timeout: 20000 });
   const planMs = Date.now() - t0;
   check("Plan runs in the browser", true, `${planMs} ms including worker start`);
-  check("Plan objective matches the validated domain result", await page.getByText("$30,572").first().isVisible());
+  check("Plan objective matches the validated domain result", await page.getByText("$37,495").first().isVisible());
   check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
   check("Limiting resource explained", await page.getByText(/^Limiting capacity · /).isVisible());
   await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
@@ -166,8 +166,21 @@ try {
   check("Accepting the submission unlocked Prepare return", readyNow === 1);
   check("Staff navigation hides Plan", (await page.locator(".sidebar a[href='#/plan']").count()) === 0);
 
-  // 8. Manager proposes and approves a schedule
+  // 7b. Staff review an intake questionnaire and recommend
+  await page.goto(`${BASE}#/intake/eng-p-harbor`);
+  await page.getByLabel("Summary for the owner").fill("First-year S corp, organized, good fit.");
+  await page.getByRole("button", { name: "Send to owner" }).click();
+  await page.getByText("Sent to the owner for approval.").waitFor();
+  check("Staff submit an intake recommendation", true);
+
+  // 8. Owner approves it, then proposes and approves a schedule
   await role("Avery Morgan (owner)");
+  await page.goto(`${BASE}#/today`);
+  await page.getByText("Approve intake: Harbor Yoga Studio").click();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.getByText("Approved.").waitFor();
+  check("Owner approves the intake recommendation", true);
+  await page.keyboard.press("Escape");
   await page.goto(`${BASE}#/work/schedule`);
   t0 = Date.now();
   await page.getByRole("button", { name: /Propose schedule/ }).click();

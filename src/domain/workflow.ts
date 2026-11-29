@@ -442,6 +442,8 @@ export function addProspect(ws: Workspace, role: Role, q: QuickAdd): { ws: Works
     startDate: null,
     createdAt: stamp(ws),
     completedAt: null,
+    intake: null,
+    intakeReview: null,
   };
   next = { ...next, engagements: [...next.engagements, e], tasks: [...next.tasks, ...instantiateTasks(e, tpl, ws.today)] };
   next = audit(next, roleLabel(ws, role), "Added prospect", `${name || "Existing client"}: ${tpl.name}`);
@@ -486,4 +488,59 @@ export function updateTaskEstimate(ws: Workspace, role: Role, taskId: string, mi
   const total = next.tasks.filter((x) => x.engagementId === t.engagementId && x.actor === "staff").reduce((s, x) => s + x.estimateMinutes, 0);
   next = { ...next, engagements: next.engagements.map((e) => (e.id === t.engagementId ? { ...e, effortOverrideMinutes: total } : e)) };
   return audit(next, roleLabel(ws, role), "Edited task estimate", `${t.name}: ${Math.round(minutes)} min`);
+}
+
+/* ----- Intake review: staff analyze and recommend, the owner approves ----- */
+
+export function submitIntakeReview(
+  ws: Workspace,
+  role: Role,
+  engagementId: string,
+  r: { recommendation: "take-on" | "decline" | "more-info"; summary: string },
+): Workspace {
+  if (role.kind === "client") throw new WorkflowError("Not allowed.");
+  const e = ws.engagements.find((x) => x.id === engagementId);
+  if (!e) throw new WorkflowError("Prospect not found.");
+  if (!["prospect", "screening", "deferred"].includes(e.stage)) throw new WorkflowError("Intake review is only for prospects.");
+  if (!e.intake) throw new WorkflowError("No intake answers yet.");
+  if (e.intakeReview?.status === "approved") throw new WorkflowError("The owner already approved a recommendation.");
+  const summary = r.summary.trim();
+  if (summary.length < 10) throw new WorkflowError("Write a short summary for the owner.");
+  if (summary.length > 600) throw new WorkflowError("Keep the summary under 600 characters.");
+  const who = roleLabel(ws, role);
+  const review = { recommendation: r.recommendation, summary, byId: role.employeeId, at: stamp(ws), status: "submitted" as const, ownerNote: null, decidedAt: null };
+  let next: Workspace = {
+    ...ws,
+    engagements: ws.engagements.map((x) => (x.id === engagementId ? { ...x, intakeReview: review, stage: x.stage === "prospect" ? "screening" : x.stage } : x)),
+  };
+  next = audit(next, who, "Intake recommendation submitted", `${e.name}: ${r.recommendation}`);
+  const owner = ws.employees.find((x) => x.isOwner);
+  if (owner && owner.id !== role.employeeId)
+    next = notify(next, { to: { kind: "employee", id: owner.id }, channel: "in-app", text: `${who} recommends: ${r.recommendation}. Waiting for your approval.`, key: `intake:${engagementId}:${next.audit[0].id}` });
+  return next;
+}
+
+export function decideIntakeReview(ws: Workspace, role: Role, engagementId: string, approve: boolean, note = ""): Workspace {
+  if (role.kind !== "manager") throw new WorkflowError("Only the owner approves intake recommendations.");
+  const e = ws.engagements.find((x) => x.id === engagementId);
+  if (!e?.intakeReview || e.intakeReview.status !== "submitted") throw new WorkflowError("No recommendation waiting for approval.");
+  if (!approve && !note.trim()) throw new WorkflowError("Say what the reviewer should look at again.");
+  const rev = e.intakeReview;
+  const eligibility = !approve ? e.eligibility : rev.recommendation === "decline" ? "ineligible" : rev.recommendation === "more-info" ? "needs-review" : "eligible";
+  let next: Workspace = {
+    ...ws,
+    engagements: ws.engagements.map((x) =>
+      x.id === engagementId
+        ? {
+            ...x,
+            eligibility,
+            eligibilityNote: approve ? rev.summary : x.eligibilityNote,
+            intakeReview: { ...rev, status: approve ? "approved" : "returned", ownerNote: note.trim() || null, decidedAt: stamp(ws) },
+          }
+        : x,
+    ),
+  };
+  next = audit(next, roleLabel(ws, role), approve ? "Approved intake recommendation" : "Returned intake recommendation", `${e.name}: ${rev.recommendation}${note ? `. ${note.trim()}` : ""}`);
+  next = notify(next, { to: { kind: "employee", id: rev.byId }, channel: "in-app", text: approve ? `Owner approved your recommendation (${rev.recommendation}).` : `Owner sent your recommendation back: ${note.trim()}`, key: `intake-decision:${engagementId}:${next.audit[0].id}` });
+  return next;
 }

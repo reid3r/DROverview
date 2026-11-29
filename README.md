@@ -50,6 +50,10 @@ npm run build && npm run preview
 npm run e2e
 ```
 
+## Firm branding (local only)
+
+Put the firm's logo at `private/brand/logo.png` and its name in `private/brand/brand.json` (`{ "name": "...", "short": "..." }`). The folder is git-ignored; the app shows the logo and name when it is present and a neutral mark otherwise.
+
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): structure, data flow, where things live

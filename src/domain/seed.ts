@@ -12,18 +12,21 @@ import type {
   TaskState,
   Assumption,
   ISODate,
+  IntakeAnswers,
+  IntakeReview,
 } from "./types";
 import { addWorkdays, nextWorkday, addDays } from "./dates";
 import { instantiateTasks, recomputeStates } from "./workflow";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const SKILLS = [
   { id: "admin", name: "Client coordination", description: "Engagement letters, scheduling, filing and sending copies." },
   { id: "prep", name: "Return preparation", description: "Preparing returns and workpapers." },
   { id: "review", name: "Technical review", description: "Second-person review of prepared work." },
-  { id: "advisory", name: "Tax strategy", description: "Planning analysis and client strategy meetings." },
-  { id: "signoff", name: "Owner sign-off", description: "Final professional sign-off. Owner only." },
+  { id: "planning", name: "Strategy drafting", description: "Drafting tax planning strategies for owner approval." },
+  { id: "advisory", name: "Client strategy meetings", description: "Discovery and planning meetings led by the owner." },
+  { id: "signoff", name: "Owner approval", description: "Final review and approval. Owner only." },
 ];
 
 export function seedTemplates(): EngagementTemplate[] {
@@ -42,7 +45,7 @@ export function seedTemplates(): EngagementTemplate[] {
         { key: "docs", name: "Upload tax documents", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["intake"], dueOffsetDays: 7, request: { kind: "document", instructions: "Upload your W-2s, 1099s and last year's return. Photos are fine if they are readable." } },
         { key: "prep", name: "Prepare return", actor: "staff", skill: "prep", minutes: 240, fixed: false, dependsOn: ["docs"], dueOffsetDays: 12 },
         { key: "review", name: "Technical review", actor: "staff", skill: "review", minutes: 60, fixed: false, dependsOn: ["prep"], dueOffsetDays: 14 },
-        { key: "signoff", name: "Owner sign-off", actor: "staff", skill: "signoff", minutes: 30, fixed: true, dependsOn: ["review"], dueOffsetDays: 15 },
+        { key: "signoff", name: "Owner approval", actor: "staff", skill: "signoff", minutes: 30, fixed: true, dependsOn: ["review"], dueOffsetDays: 15 },
         { key: "approve", name: "Approve return for filing", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["signoff"], dueOffsetDays: 18, request: { kind: "decision", instructions: "Review the return summary and approve it for e-filing, or tell us what to check.", options: ["Approve for filing", "I have a question"] } },
         { key: "file", name: "File and send copies", actor: "staff", skill: "admin", minutes: 20, fixed: true, dependsOn: ["approve"], dueOffsetDays: 19 },
       ],
@@ -61,7 +64,7 @@ export function seedTemplates(): EngagementTemplate[] {
         { key: "books", name: "Share year-end books and statements", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["intake"], dueOffsetDays: 8, request: { kind: "link", instructions: "Share access to your bookkeeping file, or upload the trial balance and bank statements." } },
         { key: "prep", name: "Prepare business return", actor: "staff", skill: "prep", minutes: 600, fixed: false, dependsOn: ["books"], dueOffsetDays: 16 },
         { key: "review", name: "Technical review", actor: "staff", skill: "review", minutes: 120, fixed: false, dependsOn: ["prep"], dueOffsetDays: 18 },
-        { key: "signoff", name: "Owner sign-off", actor: "staff", skill: "signoff", minutes: 60, fixed: true, dependsOn: ["review"], dueOffsetDays: 19 },
+        { key: "signoff", name: "Owner approval", actor: "staff", skill: "signoff", minutes: 60, fixed: true, dependsOn: ["review"], dueOffsetDays: 19 },
         { key: "approve", name: "Approve return for filing", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["signoff"], dueOffsetDays: 21, request: { kind: "decision", instructions: "Approve the return for filing, or tell us what to check.", options: ["Approve for filing", "I have a question"] } },
         { key: "file", name: "File and send K-1s", actor: "staff", skill: "admin", minutes: 30, fixed: true, dependsOn: ["approve"], dueOffsetDays: 22 },
       ],
@@ -78,11 +81,12 @@ export function seedTemplates(): EngagementTemplate[] {
       tasks: [
         { key: "discovery", name: "Discovery meeting", actor: "staff", skill: "advisory", minutes: 90, fixed: true, dependsOn: [], dueOffsetDays: 3 },
         { key: "financials", name: "Upload financial statements", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["discovery"], dueOffsetDays: 8, request: { kind: "document", instructions: "Upload the last two years of returns and current-year profit and loss." } },
-        { key: "analysis", name: "Strategy analysis", actor: "staff", skill: "advisory", minutes: 480, fixed: false, dependsOn: ["financials"], dueOffsetDays: 15 },
+        { key: "analysis", name: "Draft tax strategies", actor: "staff", skill: "planning", minutes: 480, fixed: false, dependsOn: ["financials"], dueOffsetDays: 15 },
         { key: "memo", name: "Draft strategy memo", actor: "staff", skill: "prep", minutes: 180, fixed: false, dependsOn: ["analysis"], dueOffsetDays: 17 },
-        { key: "signoff", name: "Owner review of memo", actor: "staff", skill: "signoff", minutes: 90, fixed: false, dependsOn: ["memo"], dueOffsetDays: 18 },
+        { key: "signoff", name: "Owner review and approval", actor: "staff", skill: "signoff", minutes: 120, fixed: false, dependsOn: ["memo"], dueOffsetDays: 18 },
         { key: "choose", name: "Choose strategies to implement", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["signoff"], dueOffsetDays: 22, request: { kind: "decision", instructions: "Read the memo and choose which strategies to move forward with.", options: ["Move forward with all", "Move forward with some", "Schedule a call first"] } },
-        { key: "implement", name: "Implementation support", actor: "staff", skill: "prep", minutes: 240, fixed: false, dependsOn: ["choose"], dueOffsetDays: 30 },
+        { key: "implement", name: "Implementation support", actor: "staff", skill: "prep", minutes: 240, fixed: false, dependsOn: ["choose"], dueOffsetDays: 28 },
+        { key: "final", name: "Owner final approval", actor: "staff", skill: "signoff", minutes: 30, fixed: true, dependsOn: ["implement"], dueOffsetDays: 30 },
       ],
     },
     {
@@ -99,8 +103,9 @@ export function seedTemplates(): EngagementTemplate[] {
         { key: "docs", name: "Upload tax documents", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["intake"], dueOffsetDays: 7, request: { kind: "document", instructions: "Upload your tax documents and any notes on changes this year." } },
         { key: "prep", name: "Prepare return", actor: "staff", skill: "prep", minutes: 300, fixed: false, dependsOn: ["docs"], dueOffsetDays: 12 },
         { key: "review", name: "Technical review", actor: "staff", skill: "review", minutes: 60, fixed: false, dependsOn: ["prep"], dueOffsetDays: 14 },
-        { key: "planning", name: "Planning session", actor: "staff", skill: "advisory", minutes: 150, fixed: false, dependsOn: ["review"], dueOffsetDays: 16 },
-        { key: "signoff", name: "Owner sign-off", actor: "staff", skill: "signoff", minutes: 45, fixed: true, dependsOn: ["planning"], dueOffsetDays: 17 },
+        { key: "draftplan", name: "Draft planning ideas", actor: "staff", skill: "planning", minutes: 120, fixed: false, dependsOn: ["review"], dueOffsetDays: 15 },
+        { key: "planning", name: "Planning session with client", actor: "staff", skill: "advisory", minutes: 60, fixed: true, dependsOn: ["draftplan"], dueOffsetDays: 16 },
+        { key: "signoff", name: "Owner approval", actor: "staff", skill: "signoff", minutes: 45, fixed: true, dependsOn: ["planning"], dueOffsetDays: 17 },
         { key: "approve", name: "Approve return for filing", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["signoff"], dueOffsetDays: 20, request: { kind: "decision", instructions: "Approve the return for filing, or tell us what to check.", options: ["Approve for filing", "I have a question"] } },
         { key: "file", name: "File and send copies", actor: "staff", skill: "admin", minutes: 20, fixed: true, dependsOn: ["approve"], dueOffsetDays: 21 },
       ],
@@ -117,7 +122,7 @@ export function seedTemplates(): EngagementTemplate[] {
       tasks: [
         { key: "ytd", name: "Upload year-to-date income", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: [], dueOffsetDays: 4, request: { kind: "document", instructions: "Upload a year-to-date profit and loss or recent pay stubs." } },
         { key: "calc", name: "Estimate calculation", actor: "staff", skill: "prep", minutes: 60, fixed: false, dependsOn: ["ytd"], dueOffsetDays: 7 },
-        { key: "advice", name: "Owner check of estimate", actor: "staff", skill: "advisory", minutes: 45, fixed: false, dependsOn: ["calc"], dueOffsetDays: 8 },
+        { key: "advice", name: "Owner approval of estimate", actor: "staff", skill: "signoff", minutes: 30, fixed: true, dependsOn: ["calc"], dueOffsetDays: 8 },
         { key: "confirm", name: "Confirm payment plan", actor: "client", skill: null, minutes: 0, fixed: true, dependsOn: ["advice"], dueOffsetDays: 10, request: { kind: "decision", instructions: "Confirm the estimated payment amount and date.", options: ["Confirm", "I have a question"] } },
       ],
     },
@@ -127,8 +132,8 @@ export function seedTemplates(): EngagementTemplate[] {
 export function seedEmployees(): Employee[] {
   const wd = [1, 2, 3, 4, 5];
   return [
-    { id: "emp-avery", name: "Avery Morgan", role: "Owner and lead advisor", skills: ["advisory", "signoff", "review", "prep"], weeklyHours: 50, productiveShare: 0.4, loadedHourlyCost: 160, workdays: wd, timeOff: [], isOwner: true, active: true },
-    { id: "emp-priya", name: "Priya Shah", role: "Senior tax associate", skills: ["prep", "review", "admin"], weeklyHours: 40, productiveShare: 0.85, loadedHourlyCost: 62, workdays: wd, timeOff: [], active: true },
+    { id: "emp-avery", name: "Avery Morgan", role: "Owner and lead advisor", skills: ["advisory", "signoff"], weeklyHours: 50, productiveShare: 0.4, loadedHourlyCost: 160, workdays: wd, timeOff: [], isOwner: true, active: true },
+    { id: "emp-priya", name: "Priya Shah", role: "Senior tax associate", skills: ["prep", "review", "planning", "admin"], weeklyHours: 40, productiveShare: 0.85, loadedHourlyCost: 62, workdays: wd, timeOff: [], active: true },
     { id: "emp-marcus", name: "Marcus Lee", role: "Tax associate", skills: ["prep", "admin"], weeklyHours: 40, productiveShare: 0.85, loadedHourlyCost: 45, workdays: wd, timeOff: [], active: true },
     { id: "emp-jo", name: "Jo Kim", role: "Client coordinator (part time)", skills: ["admin"], weeklyHours: 20, productiveShare: 0.9, loadedHourlyCost: 32, workdays: wd, timeOff: [], active: true },
   ];
@@ -153,33 +158,53 @@ interface SeedEng {
   submitted?: string[];
   lead?: string;
   dueInDays?: number;
+  intake?: IntakeAnswers;
+  review?: { recommendation: IntakeReview["recommendation"]; summary: string; byId: string };
 }
+
+const IA = (p: Partial<IntakeAnswers>): IntakeAnswers => ({
+  returnTypes: ["1040"],
+  incomeRange: "250k-500k",
+  incomeSources: ["W-2 wages"],
+  employees: null,
+  familyEmployees: null,
+  assets: ["Primary residence"],
+  recentTransactions: false,
+  upcomingEvents: [],
+  currentStrategy: "Nothing specific",
+  hasAdvisor: true,
+  advisorContact: "yearly",
+  priorAdvisors3y: 1,
+  implementedAdvice: "yes",
+  goal: "",
+  ...p,
+});
 
 const SEED: SeedEng[] = [
   // Active commitments
-  { id: "eng-hollis", client: { id: "cl-hollis", name: "Hollis family", kind: "individual", referral: "Existing client", notes: "Synthetic demo client." , inquiryDaysAgo: 40 }, template: "tpl-individual", stage: "active", fee: 950, startedDaysAgo: 14, done: ["intake", "docs"], inProgress: ["prep"], lead: "emp-priya", dueInDays: 6 },
-  { id: "eng-okafor", client: { id: "cl-okafor", name: "Okafor Dental PLLC", kind: "business", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 45 }, template: "tpl-business", stage: "active", fee: 3100, startedDaysAgo: 12, done: ["intake", "books"], lead: "emp-priya", dueInDays: 9 },
-  { id: "eng-brennan", client: { id: "cl-brennan", name: "Brennan & Vale LLC", kind: "business", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 30 }, template: "tpl-strategy", stage: "active", fee: 7200, startedDaysAgo: 8, done: ["discovery"], submitted: ["financials"], lead: "emp-avery", dueInDays: 15 },
-  { id: "eng-tanaka", client: { id: "cl-tanaka", name: "Mei Tanaka", kind: "individual", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 25 }, template: "tpl-mixed", stage: "active", fee: 3200, startedDaysAgo: 9, done: ["intake"], lead: "emp-priya", dueInDays: 11 },
-  { id: "eng-ruiz", client: { id: "cl-ruiz", name: "Daniel Ruiz", kind: "individual", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 20 }, template: "tpl-individual", stage: "active", fee: 950, startedDaysAgo: 6, done: ["intake"], lead: "emp-marcus", dueInDays: 12 },
-  { id: "eng-greenleaf", client: { id: "cl-greenleaf", name: "Greenleaf Bakery Inc.", kind: "business", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 50 }, template: "tpl-strategy", stage: "active", fee: 6000, startedDaysAgo: 16, done: ["discovery", "financials"], inProgress: ["analysis"], lead: "emp-avery", dueInDays: 8 },
-  { id: "eng-patel", client: { id: "cl-patel", name: "Nikhil and Asha Patel", kind: "individual", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 22 }, template: "tpl-individual", stage: "active", fee: 1100, startedDaysAgo: 11, done: ["intake", "docs", "prep"], lead: "emp-marcus", dueInDays: 4 },
-  { id: "eng-sato", client: { id: "cl-sato", name: "Kenji Sato", kind: "individual", referral: "Existing client", notes: "Synthetic demo client.", inquiryDaysAgo: 18 }, template: "tpl-quarterly", stage: "active", fee: 600, startedDaysAgo: 3, done: [], lead: "emp-marcus", dueInDays: 7 },
+  { id: "eng-hollis", client: { id: "cl-hollis", name: "Hollis family", kind: "individual", referral: "Existing client", notes: "" , inquiryDaysAgo: 40 }, template: "tpl-individual", stage: "active", fee: 950, startedDaysAgo: 14, done: ["intake", "docs"], inProgress: ["prep"], lead: "emp-priya", dueInDays: 6 },
+  { id: "eng-okafor", client: { id: "cl-okafor", name: "Okafor Dental PLLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 45 }, template: "tpl-business", stage: "active", fee: 3100, startedDaysAgo: 12, done: ["intake", "books"], lead: "emp-priya", dueInDays: 9 },
+  { id: "eng-brennan", client: { id: "cl-brennan", name: "Brennan & Vale LLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 30 }, template: "tpl-strategy", stage: "active", fee: 7200, startedDaysAgo: 8, done: ["discovery"], submitted: ["financials"], lead: "emp-avery", dueInDays: 15 },
+  { id: "eng-tanaka", client: { id: "cl-tanaka", name: "Mei Tanaka", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 25 }, template: "tpl-mixed", stage: "active", fee: 3200, startedDaysAgo: 9, done: ["intake"], lead: "emp-priya", dueInDays: 11 },
+  { id: "eng-ruiz", client: { id: "cl-ruiz", name: "Daniel Ruiz", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 20 }, template: "tpl-individual", stage: "active", fee: 950, startedDaysAgo: 6, done: ["intake"], lead: "emp-marcus", dueInDays: 12 },
+  { id: "eng-greenleaf", client: { id: "cl-greenleaf", name: "Greenleaf Bakery Inc.", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 50 }, template: "tpl-strategy", stage: "active", fee: 6000, startedDaysAgo: 16, done: ["discovery", "financials"], inProgress: ["analysis"], lead: "emp-priya", dueInDays: 8 },
+  { id: "eng-patel", client: { id: "cl-patel", name: "Nikhil and Asha Patel", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 22 }, template: "tpl-individual", stage: "active", fee: 1100, startedDaysAgo: 11, done: ["intake", "docs", "prep"], lead: "emp-marcus", dueInDays: 4 },
+  { id: "eng-sato", client: { id: "cl-sato", name: "Kenji Sato", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 18 }, template: "tpl-quarterly", stage: "active", fee: 600, startedDaysAgo: 3, done: [], lead: "emp-marcus", dueInDays: 7 },
   // Prospects (optional candidates)
-  { id: "eng-p-lindqvist", client: { id: "cl-lindqvist", name: "Lindqvist Architects", kind: "business", referral: "Client referral", notes: "Growing practice, two partners. Synthetic.", inquiryDaysAgo: 12 }, template: "tpl-strategy", stage: "screening", fee: 8500, probability: 0.75, effortHours: null },
-  { id: "eng-p-sloane", client: { id: "cl-sloane", name: "Sloane Capital Partners", kind: "business", referral: "Conference contact", notes: "Fund managers; wants year-end planning. Synthetic.", inquiryDaysAgo: 11 }, template: "tpl-strategy", stage: "screening", fee: 5200, probability: 0.6, effortHours: 17 },
-  { id: "eng-p-moreau", client: { id: "cl-moreau", name: "Claire Moreau", kind: "individual", referral: "Website", notes: "Sold rental property this year. Synthetic.", inquiryDaysAgo: 10 }, template: "tpl-mixed", stage: "screening", fee: 3600, probability: 0.8 },
-  { id: "eng-p-abara", client: { id: "cl-abara", name: "Abara Logistics LLC", kind: "business", referral: "Banker referral", notes: "Multi-state payroll. Synthetic.", inquiryDaysAgo: 9 }, template: "tpl-business", stage: "screening", fee: 3400, probability: 0.85 },
-  { id: "eng-p-fitz", client: { id: "cl-fitz", name: "Fitzgerald household", kind: "individual", referral: "Client referral", notes: "Straightforward W-2 return. Synthetic.", inquiryDaysAgo: 8 }, template: "tpl-individual", stage: "prospect", fee: 900, probability: 0.9 },
-  { id: "eng-p-castillo-full", name: "Tax strategy plan (full)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "Interested in entity and retirement planning. Two offer options. Synthetic.", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 9500, probability: 0.6, effortHours: 16, offerGroup: "castillo" },
+  { id: "eng-p-lindqvist", client: { id: "cl-lindqvist", name: "Lindqvist Architects", kind: "business", referral: "Client referral", notes: "Growing practice, two partners.", inquiryDaysAgo: 12 }, template: "tpl-strategy", stage: "screening", fee: 8500, probability: 0.75, effortHours: null, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income", "W-2 wages"], employees: 6, familyEmployees: false, assets: ["Primary residence", "Taxable brokerage accounts"], upcomingEvents: ["Starting or expanding a business"], currentStrategy: "Retirement plan contributions only", advisorContact: "yearly", priorAdvisors3y: 1, implementedAdvice: "yes", goal: "Lower taxes as the practice grows" }), review: { recommendation: "take-on", summary: "Two-partner S corp, steady growth, has acted on past advice. Good fit for a strategy plan.", byId: "emp-priya" } },
+  { id: "eng-p-sloane", client: { id: "cl-sloane", name: "Sloane Capital Partners", kind: "business", referral: "Conference contact", notes: "Fund managers; wants year-end planning.", inquiryDaysAgo: 11 }, template: "tpl-strategy", stage: "screening", fee: 5200, probability: 0.6, effortHours: 17, intake: IA({ returnTypes: ["1065", "1040"], incomeRange: "over-1m", incomeSources: ["Investment income", "Self-employment or business income"], assets: ["Interest in a real estate partnership or other funds", "Private investments"], recentTransactions: true, currentStrategy: "Tax-loss harvesting", advisorContact: "quarterly", priorAdvisors3y: 2, implementedAdvice: "partly", goal: "Year-end planning on fund income" }) },
+  { id: "eng-p-moreau", client: { id: "cl-moreau", name: "Claire Moreau", kind: "individual", referral: "Website", notes: "Sold rental property this year.", inquiryDaysAgo: 10 }, template: "tpl-mixed", stage: "screening", fee: 3600, probability: 0.8, intake: IA({ incomeRange: "250k-500k", incomeSources: ["W-2 wages", "Rental or real estate income"], assets: ["Primary residence", "Rental property"], recentTransactions: true, upcomingEvents: ["Sale of a business or real estate"], goal: "Tax on the rental sale" }), review: { recommendation: "take-on", summary: "Sold a rental this year; return plus planning fits. Documents look organized.", byId: "emp-marcus" } },
+  { id: "eng-p-abara", client: { id: "cl-abara", name: "Abara Logistics LLC", kind: "business", referral: "Banker referral", notes: "Multi-state payroll.", inquiryDaysAgo: 9 }, template: "tpl-business", stage: "screening", fee: 3400, probability: 0.85, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income"], employees: 24, familyEmployees: true, assets: ["Commercial real estate"], goal: "Multi-state payroll and filings" }) },
+  { id: "eng-p-fitz", client: { id: "cl-fitz", name: "Fitzgerald household", kind: "individual", referral: "Client referral", notes: "Straightforward W-2 return.", inquiryDaysAgo: 8 }, template: "tpl-individual", stage: "prospect", fee: 900, probability: 0.9, intake: IA({ incomeRange: "100k-250k", goal: "Straightforward return" }) },
+  { id: "eng-p-castillo-full", name: "Tax strategy plan (full)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "Interested in entity and retirement planning. Two offer options.", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 9500, probability: 0.6, effortHours: 16, offerGroup: "castillo", intake: IA({ returnTypes: ["1065", "1040"], incomeRange: "over-1m", incomeSources: ["Self-employment or business income", "Investment income"], employees: 15, assets: ["Commercial real estate", "Taxable brokerage accounts"], upcomingEvents: ["Retirement or career change"], currentStrategy: "401(k) only", advisorContact: "yearly", priorAdvisors3y: 2, implementedAdvice: "yes", goal: "Entity structure and retirement planning" }) },
   { id: "eng-p-castillo-lite", name: "Strategy review (light)", client: { id: "cl-castillo", name: "Castillo Medical Group", kind: "business", referral: "Attorney referral", notes: "", inquiryDaysAgo: 7 }, template: "tpl-strategy", stage: "screening", fee: 4200, probability: 0.8, effortHours: 9, offerGroup: "castillo" },
-  { id: "eng-p-wu", client: { id: "cl-wu", name: "Grace Wu", kind: "individual", referral: "Website", notes: "Freelance designer, quarterly estimates. Synthetic.", inquiryDaysAgo: 6 }, template: "tpl-quarterly", stage: "prospect", fee: 600, probability: 0.9 },
-  { id: "eng-p-north", client: { id: "cl-north", name: "Northgate Holdings", kind: "business", referral: "Cold inquiry", notes: "Wants aggressive positions the firm may not support. Synthetic.", inquiryDaysAgo: 5 }, template: "tpl-strategy", stage: "screening", fee: 12000, probability: 0.5, eligibility: "ineligible", eligibilityNote: "Requested positions outside the firm's risk policy." },
-  { id: "eng-p-delgado", client: { id: "cl-delgado", name: "Delgado Family Trust", kind: "individual", referral: "Client referral", notes: "Trust and individual returns. Synthetic.", inquiryDaysAgo: 4 }, template: "tpl-mixed", stage: "prospect", fee: 4100, probability: 0.7 },
-  { id: "eng-p-harbor", client: { id: "cl-harbor", name: "Harbor Yoga Studio", kind: "business", referral: "Website", notes: "First-year S corporation. Synthetic.", inquiryDaysAgo: 3 }, template: "tpl-business", stage: "prospect", fee: 2600, probability: 0.8 },
-  { id: "eng-p-iyer", client: { id: "cl-iyer", name: "Ravi Iyer", kind: "individual", referral: "Client referral", notes: "Equity compensation, wants planning. Synthetic.", inquiryDaysAgo: 2 }, template: "tpl-strategy", stage: "prospect", fee: 5800, probability: 0.7 },
-  { id: "eng-p-vega", client: { id: "cl-vega", name: "Vega household", kind: "individual", referral: "Client referral", notes: "New baby and home purchase. Synthetic.", inquiryDaysAgo: 2 }, template: "tpl-mixed", stage: "prospect", fee: 3400, probability: 0.85 },
-  { id: "eng-p-boone", client: { id: "cl-boone", name: "Boone Hardware", kind: "business", referral: "Website", notes: "Fee not discussed yet. Synthetic.", inquiryDaysAgo: 1 }, template: "tpl-business", stage: "prospect", fee: null, probability: null },
+  { id: "eng-p-wu", client: { id: "cl-wu", name: "Grace Wu", kind: "individual", referral: "Website", notes: "Freelance designer, quarterly estimates.", inquiryDaysAgo: 6 }, template: "tpl-quarterly", stage: "prospect", fee: 600, probability: 0.9, intake: IA({ incomeRange: "100k-250k", incomeSources: ["Self-employment or business income"], hasAdvisor: false, advisorContact: "never", priorAdvisors3y: 0, implementedAdvice: null, goal: "Get quarterly estimates right" }) },
+  { id: "eng-p-north", client: { id: "cl-north", name: "Northgate Holdings", kind: "business", referral: "Cold inquiry", notes: "Wants aggressive positions the firm may not support.", inquiryDaysAgo: 5 }, template: "tpl-strategy", stage: "screening", fee: 12000, probability: 0.5, eligibility: "needs-review", eligibilityNote: "Matches the advisor-history screening rule.", intake: IA({ returnTypes: ["1120", "1040"], incomeRange: "over-1m", incomeSources: ["Self-employment or business income", "Investment income"], assets: ["Private investments", "Cryptocurrency"], currentStrategy: "Wants aggressive positions", advisorContact: "ongoing", priorAdvisors3y: 4, implementedAdvice: "no", goal: "Pay as little tax as possible" }), review: { recommendation: "decline", summary: "Four advisors in three years and has not implemented past recommendations. Matches the screening rule.", byId: "emp-priya" } },
+  { id: "eng-p-delgado", client: { id: "cl-delgado", name: "Delgado Family Trust", kind: "individual", referral: "Client referral", notes: "Trust and individual returns.", inquiryDaysAgo: 4 }, template: "tpl-mixed", stage: "prospect", fee: 4100, probability: 0.7, intake: IA({ returnTypes: ["1040"], incomeRange: "250k-500k", incomeSources: ["Investment income", "Retirement distributions"], upcomingEvents: ["Large gift or inheritance"], goal: "Trust and estate questions" }) },
+  { id: "eng-p-harbor", client: { id: "cl-harbor", name: "Harbor Yoga Studio", kind: "business", referral: "Website", notes: "First-year S corporation.", inquiryDaysAgo: 3 }, template: "tpl-business", stage: "prospect", fee: 2600, probability: 0.8, intake: IA({ returnTypes: ["1120S"], incomeRange: "100k-250k", incomeSources: ["Self-employment or business income"], employees: 3, goal: "First-year S corporation filing" }) },
+  { id: "eng-p-iyer", client: { id: "cl-iyer", name: "Ravi Iyer", kind: "individual", referral: "Client referral", notes: "Equity compensation, wants planning.", inquiryDaysAgo: 2 }, template: "tpl-strategy", stage: "prospect", fee: 5800, probability: 0.7, intake: IA({ incomeRange: "500k-1m", incomeSources: ["W-2 wages", "Stock compensation"], assets: ["Taxable brokerage accounts"], upcomingEvents: ["Stock option exercise or major equity event"], currentStrategy: "None yet", goal: "Plan the option exercise" }) },
+  { id: "eng-p-vega", client: { id: "cl-vega", name: "Vega household", kind: "individual", referral: "Client referral", notes: "", inquiryDaysAgo: 2 }, template: "tpl-mixed", stage: "prospect", fee: 3400, probability: 0.85, intake: IA({ incomeRange: "250k-500k", upcomingEvents: ["Marriage, divorce, or growing family"], recentTransactions: true, goal: "New baby and a home purchase" }) },
+  { id: "eng-p-boone", client: { id: "cl-boone", name: "Boone Hardware", kind: "business", referral: "Website", notes: "Fee not discussed yet.", inquiryDaysAgo: 1 }, template: "tpl-business", stage: "prospect", fee: null, probability: null, intake: IA({ returnTypes: ["1120S"], incomeRange: null, incomeSources: ["Self-employment or business income"], employees: 8, priorAdvisors3y: null, implementedAdvice: null, goal: "Not answered yet" }) },
 ];
 
 export function seedAssumptions(at: string): Assumption[] {
@@ -239,6 +264,12 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
       startDate,
       createdAt: `${addDays(today, -s.client.inquiryDaysAgo)}T10:00:00`,
       completedAt: null,
+      intake: s.intake ?? null,
+      intakeReview: s.review
+        ? { ...s.review, at: `${addWorkdays(today, -1)}T15:30:00`, status: "submitted", ownerNote: null, decidedAt: null }
+        : s.intake && s.client.inquiryDaysAgo >= 4
+          ? { recommendation: "take-on", summary: `Good fit for a ${tpl.name.toLowerCase()}.`, byId: "emp-priya", at: `${addWorkdays(today, -3)}T11:00:00`, status: "approved", ownerNote: null, decidedAt: `${addWorkdays(today, -2)}T09:30:00` }
+          : null,
     };
     engagements.push(e);
     const ts = instantiateTasks(e, tpl, startDate ?? today);
@@ -274,7 +305,7 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
   // Partially assign ready work so the schedule shows reassignments and unassigned items honestly.
   const ws: Workspace = {
     schemaVersion: SCHEMA_VERSION,
-    firmName: "Demo Tax & Advisory (fictional)",
+    firmName: "DROverview",
     today,
     skills: SKILLS,
     employees,
@@ -285,8 +316,9 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
     notifications: [],
     audit: [{ id: "a-seed", at, actor: "System", action: "Demo created", detail: "Fictional demonstration data loaded." }],
     assumptions: seedAssumptions(at),
-    plan: { horizonWeeks: 4, reserveShare: 0.15, capacityMode: "qualified", chargeLabor: false, baseline: "first-come" },
+    plan: { horizonWeeks: 3, reserveShare: 0.15, capacityMode: "qualified", chargeLabor: false, baseline: "first-come" },
     reminders: { firstAfterDays: 3, everyDays: 4, maxReminders: 3, quietWeekends: true },
+    screening: { priorAdvisorsThreshold: 3 },
     scenarios: [],
     activeScenarioId: "live",
     liveRun: null,
@@ -353,7 +385,7 @@ function addHistory(ws: Workspace) {
   ];
   rows.forEach((r, i) => {
     const cid = `cl-hist-${i}`;
-    ws.clients.push({ id: cid, name: r.name, kind: r.tpl.id === "tpl-individual" ? "individual" : "business", status: "archived", inquiryDate: addDays(ws.today, -r.startAgo - 10), referral: "Existing client", notes: "Synthetic completed engagement." });
+    ws.clients.push({ id: cid, name: r.name, kind: r.tpl.id === "tpl-individual" ? "individual" : "business", status: "archived", inquiryDate: addDays(ws.today, -r.startAgo - 10), referral: "Existing client", notes: "" });
     const start = addDays(ws.today, -r.startAgo);
     const e: Engagement = {
       id: `eng-hist-${i}`,
@@ -377,6 +409,8 @@ function addHistory(ws: Workspace) {
       startDate: start,
       createdAt: `${start}T10:00:00`,
       completedAt: null,
+      intake: null,
+      intakeReview: null,
     };
     const ts = instantiateTasks(e, r.tpl, start);
     let day = start;

@@ -1,6 +1,6 @@
 /* DROverview design tokens. One place for color, type, spacing, radius. Light and dark are full themes. */
 :root {
-  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Roboto", "Helvetica Neue", Arial, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --bg: #ffffff;
   --surface: #ffffff;
   --surface-2: #f8f9fb;
@@ -11,24 +11,25 @@
   --text: #111827;
   --text-2: #3f4654;
   --text-3: #5d6574;
-  --accent: #2348b8;
-  --accent-hover: #1b3a99;
-  --accent-soft: #eaf0fd;
-  --accent-text: #1b3a99;
+  --accent: #1c67a4;
+  --accent-hover: #155385;
+  --accent-soft: #e7f0f8;
+  --accent-text: #155385;
+  --brand-green: #2f8a2f;
   --on-accent: #ffffff;
-  --success: #1e6b3a;
-  --success-soft: #e6f4eb;
+  --success: #23722a;
+  --success-soft: #e8f4e6;
   --warning: #8a5300;
   --warning-soft: #fdf3e1;
   --danger: #b42318;
   --danger-soft: #fdecea;
-  --focus: #2f5fe0;
+  --focus: #1c67a4;
   --shadow-1: none;
   --shadow-2: 0 12px 32px rgba(17, 24, 39, 0.14), 0 2px 6px rgba(17, 24, 39, 0.06);
   --scrim: rgba(17, 24, 39, 0.3);
-  --r-sm: 6px;
-  --r-md: 8px;
-  --r-lg: 10px;
+  --r-sm: 4px;
+  --r-md: 4px;
+  --r-lg: 8px;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -52,18 +53,19 @@
   --text: #eef0f4;
   --text-2: #c3c8d2;
   --text-3: #a2a9b6;
-  --accent: #8fb0ff;
-  --accent-hover: #a9c2ff;
-  --accent-soft: #1d2a48;
-  --accent-text: #b4c9ff;
-  --on-accent: #0d1630;
+  --accent: #7db5e3;
+  --accent-hover: #9ccaef;
+  --accent-soft: #15293b;
+  --accent-text: #a8d0f0;
+  --on-accent: #08192a;
+  --brand-green: #7cc77c;
   --success: #86d39c;
   --success-soft: #16291d;
   --warning: #f0c36b;
   --warning-soft: #2f2511;
   --danger: #f6a29a;
   --danger-soft: #36191a;
-  --focus: #8fb0ff;
+  --focus: #7db5e3;
   --shadow-1: none;
   --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.55);
   --scrim: rgba(0, 0, 0, 0.55);
@@ -81,18 +83,19 @@
   --text: #eef0f4;
   --text-2: #c3c8d2;
   --text-3: #a2a9b6;
-  --accent: #8fb0ff;
-  --accent-hover: #a9c2ff;
-  --accent-soft: #1d2a48;
-  --accent-text: #b4c9ff;
-  --on-accent: #0d1630;
+  --accent: #7db5e3;
+  --accent-hover: #9ccaef;
+  --accent-soft: #15293b;
+  --accent-text: #a8d0f0;
+  --on-accent: #08192a;
+  --brand-green: #7cc77c;
   --success: #86d39c;
   --success-soft: #16291d;
   --warning: #f0c36b;
   --warning-soft: #2f2511;
   --danger: #f6a29a;
   --danger-soft: #36191a;
-  --focus: #8fb0ff;
+  --focus: #7db5e3;
   --shadow-1: none;
   --shadow-2: 0 12px 32px rgba(0, 0, 0, 0.55);
   --scrim: rgba(0, 0, 0, 0.55);
@@ -818,7 +821,7 @@ table.table {
 }
 dl.kv {
   display: grid;
-  grid-template-columns: 150px 1fr;
+  grid-template-columns: 172px 1fr;
   gap: 8px 16px;
   margin: 0;
   font-size: 14px;
@@ -1323,6 +1326,10 @@ button.list-item:focus-visible {
   background: var(--danger-soft);
   color: var(--danger);
 }
+.kind-intake {
+  background: var(--success-soft);
+  color: var(--success);
+}
 .kind-unassigned,
 .kind-client {
   background: var(--warning-soft);
@@ -1367,4 +1374,46 @@ button.list-item:focus-visible {
 }
 .table .primary-cell {
   white-space: nowrap;
+}
+
+/* ---------- Brand ---------- */
+.brand-logo {
+  border-radius: 50%;
+  background: #fff;
+  flex: none;
+}
+.brand .brand-name {
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 1.25;
+  color: var(--accent);
+}
+.signin-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+.signin-logo {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: #fff;
+}
+.signin-card h1 {
+  text-align: center;
+}
+.btn {
+  border-radius: 4px;
+}
+.nav a[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--brand-green);
+}
+h1 {
+  color: var(--text);
+}
+.review-box {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 16px;
+  background: var(--surface-2);
 }

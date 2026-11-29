@@ -14,3 +14,6 @@ Each entry: decision, reason, and what would change it.
 10. **Client reviews by the engagement lead or owner only.** Keeps one accountable reviewer per engagement.
 11. **Fictional, deterministic seed with a fixed demo date.** Makes the demo story reproducible (owner time limits the plan; optimum beats first-come by a visible amount) while being clearly synthetic.
 12. **No interview figures in the public seed.** The spec forbids exact business metrics in the public repository; the owner enters real values.
+13. **Intake review and owner approval** (owner follow-up, November 2026). Staff analyze each intake questionnaire and recommend; the owner approves. Every client deliverable ends in an owner approval step, and the owner does not prepare or technically review work. This moves the binding constraint in the demo from owner time to staff preparation time, which matches the interview ("staff limits growth most").
+14. **Screening rule as a flag, not an automatic decision.** Advisor-history and follow-through are screened by an editable rule; only the owner changes eligibility.
+15. **Branding kept out of public artifacts.** The firm's logo and name are loaded at build time from a git-ignored folder. The public repository and the shared claude.ai page stay unbranded until the owner approves public use.

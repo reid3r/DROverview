@@ -87,6 +87,36 @@ export type EngagementStage =
 
 export const OPEN_STAGES: EngagementStage[] = ["prospect", "screening"];
 
+/** Answers from the firm's intake questionnaire (structure only; demo answers are fictional). */
+export interface IntakeAnswers {
+  returnTypes: string[]; // 1040, 1065, 1120, 1120S
+  incomeRange: "under-100k" | "100k-250k" | "250k-500k" | "500k-1m" | "over-1m" | null;
+  incomeSources: string[];
+  employees: number | null;
+  familyEmployees: boolean | null;
+  assets: string[];
+  recentTransactions: boolean | null;
+  upcomingEvents: string[];
+  currentStrategy: string;
+  hasAdvisor: boolean | null;
+  advisorContact: "never" | "yearly" | "quarterly" | "ongoing" | null;
+  /** Screening additions: how many CPAs or strategists in the last 3 years, and whether past advice was implemented. */
+  priorAdvisors3y: number | null;
+  implementedAdvice: "yes" | "partly" | "no" | null;
+  goal: string;
+}
+
+/** Staff analyze the intake and recommend; the owner approves or sends it back. */
+export interface IntakeReview {
+  recommendation: "take-on" | "decline" | "more-info";
+  summary: string;
+  byId: string;
+  at: string;
+  status: "submitted" | "approved" | "returned";
+  ownerNote: string | null;
+  decidedAt: string | null;
+}
+
 export interface Engagement {
   id: string;
   clientId: string;
@@ -111,6 +141,8 @@ export interface Engagement {
   startDate: ISODate | null;
   createdAt: string;
   completedAt: string | null;
+  intake: IntakeAnswers | null;
+  intakeReview: IntakeReview | null;
 }
 
 export type TaskState =
@@ -199,6 +231,12 @@ export interface PlanSettings {
   baseline: "first-come" | "highest-value-per-hour" | "none";
 }
 
+export interface ScreeningSettings {
+  /** Flag prospects with at least this many CPAs or strategists in the last 3 years... */
+  priorAdvisorsThreshold: number;
+  /** ...who also did not implement earlier advice. Both together suggest "Not eligible"; either alone, owner review. */
+}
+
 export interface ReminderSettings {
   firstAfterDays: number;
   everyDays: number;
@@ -278,6 +316,7 @@ export interface Workspace {
   assumptions: Assumption[];
   plan: PlanSettings;
   reminders: ReminderSettings;
+  screening: ScreeningSettings;
   scenarios: Scenario[];
   activeScenarioId: string; // "live" = operational data
   liveRun: PlanRun | null;

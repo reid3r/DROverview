@@ -9,14 +9,21 @@ _Last updated: November 2026 (initial build)._
 - Light and dark themes, phone layouts without horizontal scroll, reduced motion, keyboard-operable editable cells.
 
 ## Tests (run on this build)
-- `npm run check`: 101 passed (models, domain workflow, accounts and views, CSV, WCAG contrast for 17 pairs in both themes).
-- `npm run e2e` against `npm run preview`: 31 passed, 0 failed. Covers sign-in, owner team view, plan run and known result ($30,572, +$925 vs first come), stale on edit, scenario isolation, apply plan, signing, client submission, no fees or other clients in the portal, cross-client denial, staff My work vs Team, lead review unlocks the next step, schedule proposal and approval, stale plan after changes, reset, all P1 views, no page errors.
+- `npm run check`: 103 passed (models, domain workflow, accounts and views, CSV, WCAG contrast for 17 pairs in both themes).
+- `npm run e2e` against `npm run preview`: 33 passed, 0 failed (now includes staff intake recommendation and owner approval). Covers sign-in, owner team view, plan run and known result ($30,572, +$925 vs first come), stale on edit, scenario isolation, apply plan, signing, client submission, no fees or other clients in the portal, cross-client denial, staff My work vs Team, lead review unlocks the next step, schedule proposal and approval, stale plan after changes, reset, all P1 views, no page errors.
 
 ## Changes after owner review (Nov 28)
 - Normal email and password sign-in; demo accounts behind a small "Demo accounts" link.
 - White light theme by default, with Light, Dark and Auto in the header.
 - Today now groups items by due date (overdue, today, next 5 working days, later). Prospect decisions sit in a separate Decisions panel.
 - Most explanatory text removed from screens; model details stay in Settings, then Model and validation.
+
+## Changes after the owner's follow-up answers (Nov 29)
+- Intake: prospects carry answers structured like the firm's intake questionnaire (demo answers fictional). Staff review the intake and recommend take on, decline or more information; the owner approves or sends it back. Approved recommendations set eligibility for the plan. Staff get an Intake page; the owner sees approvals under Decisions on Today and in the client drawer.
+- Screening rule (owner): many CPAs or strategists in 3 years (threshold editable in data, default 3) plus past advice not implemented suggests decline; either alone flags owner review. Rules only flag; the owner decides.
+- Approval: staff draft strategies and returns; every deliverable ends in an owner approval step. The owner's account no longer does preparation or technical review. In the demo, staff time (preparation) now limits the plan, matching the interview.
+- Branding: firm logo and name load from git-ignored `private/brand/` (logo.png, brand.json) and never enter the public repo or the shared link. Theme follows the firm website: white, Roboto, blue #1C67A4, logo green accent, 4 px buttons.
+- Removed "synthetic" labels from client notes.
 
 ## Hosting
 - Private share link (claude.ai artifact): built with `npm run build:share` from `dist-artifact/`. Private to the owner until shared from its Share menu with named people. File exports are hidden in this build because the host blocks downloads. Not yet verified in the hosted frame: that the solver worker and WebAssembly load there.
