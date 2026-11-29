@@ -6,7 +6,7 @@ import { currentRun, selectionHash } from "../app/planActions";
 import { templateTotalMinutes, scaledMinutes } from "../domain/workflow";
 import { STAGE_LABEL, SERVICE_LABEL, TASK_STATE_LABEL, stateClass } from "../domain/labels";
 import { fmtDate } from "../domain/dates";
-import { Drawer, EditableNumber, Icon, money, hours, pct, go, SortHeader, Callout, Empty, CAN_DOWNLOAD } from "../ui/components";
+import { Drawer, EditableNumber, Icon, money, hours, go, SortHeader, Callout, Empty, CAN_DOWNLOAD } from "../ui/components";
 import type { Engagement, Workspace, EngagementStage } from "../domain/types";
 import { parseCsv, mapImportRows, type ImportRow } from "../domain/csvImport";
 import { IntakePanel } from "./Intake";
@@ -92,8 +92,8 @@ export function ClientsPage({ route }: { route: string[] }) {
   };
 
   const exportCsv = () => {
-    const head = ["client", "engagement", "stage", "fee", "chance", "hours", "due"];
-    const lines = rows.map((r) => [r.c.name, r.e.name, STAGE_LABEL[r.e.stage], r.e.fee ?? "", r.e.probability ?? "", r.h, r.e.dueDate ?? ""].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(","));
+    const head = ["client", "engagement", "stage", "fee", "hours", "due"];
+    const lines = rows.map((r) => [r.c.name, r.e.name, STAGE_LABEL[r.e.stage], r.e.fee ?? "", r.h, r.e.dueDate ?? ""].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(","));
     const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -276,7 +276,7 @@ function QuickAddForm({ onDone }: { onDone: (id?: string) => void }) {
 
 function ImportPanel({ onDone }: { onDone: () => void }) {
   const ws = useStore((s) => s.ws);
-  const [text, setText] = useState("name,service,fee,hours,due,chance\nRivera household,Individual return,950,,2027-01-20,90%\nSummit Dental PLLC,Business return,3000,12,,\n");
+  const [text, setText] = useState("name,service,fee,hours,due\nRivera household,Individual return,1800,,2027-01-20\nSummit Dental PLLC,Business return,5200,12,\n");
   const parsed = useMemo(() => mapImportRows(ws, parseCsv(text)), [ws, text]);
   const good = parsed.filter((r) => r.errors.length === 0);
   const commit = () => {
@@ -293,7 +293,7 @@ function ImportPanel({ onDone }: { onDone: () => void }) {
         <span className="spacer" />
         <button className="btn ghost sm" onClick={onDone}>Cancel</button>
       </div>
-      <p className="small muted">Columns: name, service, fee, hours, due, chance</p>
+      <p className="small muted">Columns: name, service, fee, hours, due</p>
       <textarea className="input" rows={5} aria-label="CSV text" value={text} onChange={(e) => setText(e.target.value)} style={{ fontFamily: "ui-monospace, monospace", fontSize: 13 }} />
       <ImportPreview rows={parsed} />
       <div className="row">
@@ -411,14 +411,6 @@ function EngagementDrawer({ ws, e, onClose }: { ws: Workspace; e: Engagement; on
             </dd>
             <dt>Direct costs</dt>
             <dd><EditableNumber label="Direct costs" value={e.directCost} format={(v) => money(v)} onCommit={(v) => v !== null && upd({ directCost: Math.round(v) })} disabled={!manager} /></dd>
-            {e.stage !== "active" && e.stage !== "completed" && (
-              <>
-                <dt>Chance of signing</dt>
-                <dd><EditableNumber label="Chance of signing" value={e.probability} allowEmpty scale={100} max={100} format={(v) => (v === null ? "Not set (assumes 100%)" : pct(v))} onCommit={(v) => upd({ probability: v })} disabled={!manager} /></dd>
-                <dt>Expected contribution</dt>
-                <dd className="num" style={{ textAlign: "left" }}>{money(info.value)}</dd>
-              </>
-            )}
             <dt>Estimated effort</dt>
             <dd>
               <EditableNumber label="Total effort in hours" value={totalHours(info.hours)} format={(v) => hours(v)} min={0.25} onCommit={(v) => v !== null && upd({ effortOverrideMinutes: Math.round(v * 60) })} disabled={!manager} />

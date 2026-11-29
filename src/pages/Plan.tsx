@@ -189,7 +189,7 @@ function EngagementPlan() {
           <div className="summary-row">
             <div className="metric">
               <div className="v">{money(run.objective)}</div>
-              <div className="l">Expected value of the {plural(run.selectedIds.length, "recommended prospect")}</div>
+              <div className="l">Fees after direct costs, {plural(run.selectedIds.length, "recommended prospect")}</div>
             </div>
             {delta !== null && (
               <div className="metric">
@@ -219,15 +219,13 @@ function EngagementPlan() {
                   <th>Prospect</th>
                   <th>Recommendation</th>
                   <th className="num">Fee</th>
-                  <th className="num">Chance they sign</th>
-                  <th className="num">Expected value</th>
                   <th className="num">Hours</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={7}>
+                    <td colSpan={5}>
                       <div className="empty">
                         <h3>No prospects to evaluate</h3>
                       </div>
@@ -276,17 +274,13 @@ function EngagementPlan() {
                           <EditableNumber label={`Fee for ${c.clientName}`} value={e.fee} format={(v) => money(v)} onCommit={(v) => edit(e.id, { fee: v === null ? null : Math.round(v) })} overridden={!!ov[e.id]?.fee} />
                         </td>
                         <td className="num">
-                          <EditableNumber label={`Chance ${c.clientName} signs`} value={e.probability} scale={100} max={100} allowEmpty format={(v) => (v === null ? "100%" : pct(v))} onCommit={(v) => edit(e.id, { probability: v })} overridden={ov[e.id]?.probability !== undefined} />
-                        </td>
-                        <td className="num">{money(c.value)}</td>
-                        <td className="num">
                           <EditableNumber label={`Estimated hours for ${c.clientName}`} value={total} format={(v) => hours(v)} min={0.25} onCommit={(v) => v !== null && edit(e.id, { effortOverrideMinutes: Math.round(v * 60) })} overridden={ov[e.id]?.effortOverrideMinutes !== undefined} />
                         </td>
                       </tr>
                       {open && (
                         <tr>
                           <td />
-                          <td colSpan={6} style={{ background: "var(--surface-2)" }}>
+                          <td colSpan={4} style={{ background: "var(--surface-2)" }}>
                             <CandidateDetail ws={view} id={e.id} hoursBySkill={c.hours} run={run && !stale ? run : null} onForce={(d) => edit(e.id, { decision: d })} decision={e.decision} />
                           </td>
                         </tr>
@@ -296,7 +290,7 @@ function EngagementPlan() {
                 })}
                 {built.excluded.length > 0 && (
                   <tr className="group-row">
-                    <td colSpan={7}>Needs information before it can be evaluated</td>
+                    <td colSpan={5}>Needs information before it can be evaluated</td>
                   </tr>
                 )}
                 {built.excluded.map((c) => (
@@ -312,8 +306,6 @@ function EngagementPlan() {
                     <td className="num">
                       <EditableNumber label={`Fee for ${c.clientName}`} value={c.engagement.fee} format={(v) => (v === null ? "Add fee" : money(v))} onCommit={(v) => edit(c.engagement.id, { fee: v === null ? null : Math.round(v) })} />
                     </td>
-                    <td className="num muted">–</td>
-                    <td className="num muted">Unknown</td>
                     <td className="num">{hours(totalHours(c.hours))}</td>
                   </tr>
                 ))}
@@ -485,7 +477,7 @@ function ModelExplainer() {
         <li>Current clients always come first.</li>
         <li>Nobody is booked past their available hours.</li>
         <li>Work only goes to people with the right skills, and every deliverable keeps time for your approval.</li>
-        <li>Expected value = (fee − direct costs) × chance they sign.</li>
+        <li>Each prospect counts as its fee minus direct costs.</li>
       </ul>
       <a href="#/settings/model">Technical details</a>
     </div>

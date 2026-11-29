@@ -82,6 +82,9 @@ export function PerformancePage() {
   const totalClientWait = rows.reduce((s, r) => s + r.clientWaitDays, 0);
   const totalInternalWait = rows.reduce((s, r) => s + r.internalWaitDays, 0);
   const totalLead = rows.reduce((s, r) => s + r.leadDays, 0);
+  // Real proposal outcomes, counted from the audit log (never guessed).
+  const signed = ws.audit.filter((a) => a.action === "Stage: active").length;
+  const declined = ws.audit.filter((a) => a.action === "Stage: declined").length;
   const pipeline = ["prospect", "screening", "proposal", "active", "declined", "deferred", "referred"].map((s) => ({ s, n: ws.engagements.filter((e) => e.stage === s).length }));
 
   const exportCsv = () => {
@@ -171,6 +174,21 @@ export function PerformancePage() {
               <div className="l" style={{ textTransform: "capitalize" }}>{p.s}</div>
             </div>
           ))}
+        </div>
+        <div className="divider" />
+        <div className="row wrap" style={{ gap: 20 }}>
+          <div className="metric">
+            <div className="v" style={{ fontSize: 18 }}>{signed}</div>
+            <div className="l">Proposals signed</div>
+          </div>
+          <div className="metric">
+            <div className="v" style={{ fontSize: 18 }}>{declined}</div>
+            <div className="l">Proposals declined</div>
+          </div>
+          <div className="metric">
+            <div className="v" style={{ fontSize: 18 }}>{signed + declined >= 5 ? pct(signed / (signed + declined)) : "–"}</div>
+            <div className="l">{signed + declined >= 5 ? "Acceptance rate" : "Acceptance rate after 5 decisions"}</div>
+          </div>
         </div>
       </div>
     </div>

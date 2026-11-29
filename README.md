@@ -50,9 +50,9 @@ npm run build && npm run preview
 npm run e2e
 ```
 
-## Firm branding (local only)
+## Firm branding
 
-Put the firm's logo at `private/brand/logo.png` and its name in `private/brand/brand.json` (`{ "name": "...", "short": "..." }`). The folder is git-ignored; the app shows the logo and name when it is present and a neutral mark otherwise.
+The firm's logo and name are in `brand/` (`logo.png`, `brand.json`). The app shows them in the sidebar, sign-in page and client portal. The shared claude.ai page is built without them (`npm run build:share`).
 
 ## Documentation
 

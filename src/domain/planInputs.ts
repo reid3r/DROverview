@@ -91,14 +91,18 @@ export interface CandidateInfo {
   probabilityAssumed: boolean;
 }
 
-/** Expected contribution = p x (fee - direct cost). Hours are reserved in full (no probability discount). */
+/**
+ * Value = fee - direct cost. Prospects are evaluated as if they sign when proposed: a chance-of-signing
+ * guess with no history behind it would reorder recommendations with false precision. Proposal outcomes
+ * are counted on Performance so a real acceptance rate can be introduced once there is data.
+ */
 export function candidateInfo(ws: Workspace, e: Engagement): CandidateInfo {
   const client = ws.clients.find((c) => c.id === e.clientId);
   const missing: string[] = [];
   if (e.fee === null) missing.push("fee");
   const hours = remainingHoursBySkill(ws, e);
   if (Object.keys(hours).length === 0 && !e.templateId) missing.push("effort");
-  const p = e.probability ?? 1;
+  const p = 1;
   return {
     engagement: e,
     clientName: client?.name ?? "Unknown client",
@@ -106,7 +110,7 @@ export function candidateInfo(ws: Workspace, e: Engagement): CandidateInfo {
     hours,
     missing,
     probability: p,
-    probabilityAssumed: e.probability === null,
+    probabilityAssumed: true,
   };
 }
 

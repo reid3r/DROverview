@@ -3,7 +3,7 @@
 Read this, then `docs/STATUS.md`, `docs/ARCHITECTURE.md` and `docs/MODELS.md` before changing code.
 
 ## Hard rules
-- **Public repository.** Never commit interview transcripts, course files, the private master spec, real client or firm data, exact business metrics from the interview, credentials or personal emails. Private reference files live in `private/` (git-ignored). Demo data must stay fictional and labeled.
+- **Private repository** (made private by the owner, Nov 2026). The firm's logo and name are committed in `brand/` with the owner's approval. Still never commit interview transcripts, course files, the private master spec, real client data, exact business metrics from the interview, credentials or personal emails; those stay in `private/` (git-ignored). Demo client data stays fictional. The shared claude.ai page is built without branding (`npm run build:share`).
 - **Real math only.** Recommendations come from the models in `src/models`, never from an LLM or a heuristic presented as optimal. Report solver status honestly.
 - **Validate first.** Any model change needs a known-answer test in `tests/models` (and the independent oracle where it applies) before it reaches the UI. Do not claim tests pass without running them.
 - **Unknown is not zero.** Missing fees or efforts stay `null` and are excluded with a reason.

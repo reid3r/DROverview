@@ -74,10 +74,10 @@ try {
   await page.goto(`${BASE}#/plan`);
   t0 = Date.now();
   await page.getByRole("button", { name: "Get recommendation" }).click();
-  await page.getByText(/^Expected value of the/).waitFor({ timeout: 20000 });
+  await page.getByText(/^Fees after direct costs, /).waitFor({ timeout: 20000 });
   const planMs = Date.now() - t0;
   check("Plan runs in the browser", true, `${planMs} ms including worker start`);
-  check("Plan objective matches the validated domain result", await page.getByText("$99,050").first().isVisible());
+  check("Plan objective matches the validated domain result", await page.getByText("$150,445").first().isVisible());
   check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
   check("Limiting resource explained", await page.getByText(/^Limited by their time · /).isVisible());
   await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
@@ -88,7 +88,7 @@ try {
   await page.keyboard.press("Enter");
   check("Editing an input marks the plan stale", await page.getByText(/Something changed\. Click Update recommendation/).isVisible());
   await page.getByRole("button", { name: "Get recommendation" }).click();
-  await page.getByText(/^Expected value of the/).waitFor({ timeout: 20000 });
+  await page.getByText(/^Fees after direct costs, /).waitFor({ timeout: 20000 });
   check("Rerun after edit gives a current plan", await page.getByText(/^Best combination found · /).isVisible());
 
   // 3. Scenario: copy, reduce owner hours, run, compare; live data untouched
@@ -99,7 +99,7 @@ try {
   await page.getByRole("textbox", { name: /Avery Morgan weekly hours/ }).fill("30");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Get recommendation" }).click();
-  await page.getByText(/^Expected value of the/).waitFor({ timeout: 20000 });
+  await page.getByText(/^Fees after direct costs, /).waitFor({ timeout: 20000 });
   const compareRows = await page.locator("table:has-text('Compare') tbody tr, .card:has(h2:text('What-ifs')) tbody tr").count();
   check("Scenario comparison lists live and scenario", compareRows >= 2, `${compareRows} rows`);
   await page.screenshot({ path: `${SHOTS}/02-scenario.png`, fullPage: true });

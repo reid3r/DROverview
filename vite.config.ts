@@ -4,9 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
- * Firm branding (logo, name) lives in private/brand/, which is git-ignored so it never reaches
- * the public repository. When present (and VITE_NO_BRAND is not set) the app shows it; otherwise
- * it shows the neutral DROverview mark.
+ * Firm branding (logo, name) lives in brand/ (committed now that the repository is private).
+ * private/brand/ is still read as a local override. With VITE_NO_BRAND=1 (the shared claude.ai
+ * build) or without a logo, the app shows the neutral DROverview mark.
  */
 function brand(): Plugin {
   const id = "virtual:brand";
@@ -15,7 +15,7 @@ function brand(): Plugin {
     resolveId: (s) => (s === id ? "\0" + id : null),
     load(s) {
       if (s !== "\0" + id) return null;
-      const dir = resolve(__dirname, "private/brand");
+      const dir = [resolve(__dirname, "private/brand"), resolve(__dirname, "brand")].find((d) => existsSync(resolve(d, "logo.png"))) ?? resolve(__dirname, "brand");
       const logo = resolve(dir, "logo.png");
       if (process.env.VITE_NO_BRAND === "1" || !existsSync(logo)) return "export default null;";
       const meta = existsSync(resolve(dir, "brand.json")) ? JSON.parse(readFileSync(resolve(dir, "brand.json"), "utf8")) : {};

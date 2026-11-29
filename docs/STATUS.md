@@ -22,7 +22,7 @@ _Last updated: November 2026 (initial build)._
 - Intake: prospects carry answers structured like the firm's intake questionnaire (demo answers fictional). Staff review the intake and recommend take on, decline or more information; the owner approves or sends it back. Approved recommendations set eligibility for the plan. Staff get an Intake page; the owner sees approvals under Decisions on Today and in the client drawer.
 - Screening rule (owner): many CPAs or strategists in 3 years (threshold editable in data, default 3) plus past advice not implemented suggests decline; either alone flags owner review. Rules only flag; the owner decides.
 - Approval: staff draft strategies and returns; every deliverable ends in an owner approval step. The owner's account no longer does preparation or technical review. In the demo, staff time (preparation) now limits the plan, matching the interview.
-- Branding: firm logo and name load from git-ignored `private/brand/` (logo.png, brand.json) and never enter the public repo or the shared link. Theme follows the firm website: white, Roboto, blue #1C67A4, logo green accent, 4 px buttons.
+- Branding: firm logo and name in `brand/` (committed after the repository was made private); not included in the shared claude.ai page. Theme follows the firm website: white, Roboto, blue #1C67A4, logo green accent, 4 px buttons.
 - Removed "synthetic" labels from client notes.
 
 ## Changes after review (Nov 29, second pass)
@@ -31,6 +31,10 @@ _Last updated: November 2026 (initial build)._
 - Plain wording: "Get recommendation", "Chance they sign", "Expected value", "What-if". Editable values look like input boxes.
 - Fees resized for higher-wealth clients (still fictional, editable). Pricing now suggests a fixed fee from the client's estimated tax savings and your share, never below the cost floor. Not a contingent fee.
 - Plan tabs reduced to Which prospects, Pricing, Hiring. The screening decision tree and newsvendor reserve models remain in `src/models` with tests but are no longer shown.
+
+## Changes (Nov 29, third pass)
+- Repository made private by the owner; firm logo and name committed in `brand/`.
+- "Chance they sign" removed from the recommendation and the client drawer. Prospects are valued at fee minus direct costs. Performance now counts real proposal outcomes (signed, declined) and shows an acceptance rate after 5 decisions.
 
 ## Hosting
 - Private share link (claude.ai artifact): built with `npm run build:share` from `dist-artifact/`. Private to the owner until shared from its Share menu with named people. File exports are hidden in this build because the host blocks downloads. Not yet verified in the hosted frame: that the solver worker and WebAssembly load there.
