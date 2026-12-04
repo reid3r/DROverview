@@ -2,6 +2,10 @@
 
 Newest first. Each entry: date, who, what changed for users, and why. Link the decision in `docs/DECISIONS.md` when there is one.
 
+## 2026-12-04 · reid3r (Claude)
+
+- **Handoff and delegation report** in `docs/HANDOFF_REPORT.md`: audit of what is built, every model's formulation, validation and weaknesses, remaining work, course alignment, and a recommended workstream for a teammate. Why: to coordinate the group's remaining work. No app changes.
+
 ## 2026-11-29 · reid3r (Claude)
 
 - **Collaboration setup.** Added `PROJECT_CONTEXT.md`, `ROADMAP.md`, `CHANGELOG.md`, `DESIGN_SYSTEM.md`, `COLLABORATION.md`, a rewritten `CLAUDE.md`, the `npm run context` briefing, a pull request template and a GitHub Actions check. Why: a second collaborator joined, and both Claude instances need the repository as shared memory. `docs/STATUS.md` was folded into `ROADMAP.md` and this file.
