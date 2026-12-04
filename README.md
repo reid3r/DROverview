@@ -1,22 +1,25 @@
+<p align="center"><img src="brand/logo.png" alt="DR Tax & Financial Advisors" width="160"></p>
+
 # DROverview
 
 Decision support and connected workflow for a small tax and advisory practice. Built for a Johns Hopkins Carey Business School Business Analytics group project.
 
-**This is a demo with fictional data.** No real client, fee, staff member or firm figure is in this repository. Nothing is sent or uploaded.
+**Demo with fictional client data.** Built for DR Tax & Financial Advisors; client names, fees and hours are made up. Nothing is sent or uploaded. Sign in with `avery@demofirm.example` / `demo` (owner), or see "Demo accounts" on the sign-in page.
 
 ## What it does
 
-The practice's bottleneck is not demand but qualified time, above all the owner's. DROverview helps decide which work to take on and coordinates the work once it is accepted.
+The practice's bottleneck is qualified time, not demand. DROverview helps decide which work to take on and coordinates the work once it is accepted. Full description: [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 | Area | What you can do |
 | --- | --- |
-| **Sign in** | Every person has their own account: the owner, each staff member, and each client. |
-| **Today** | One prioritized list of what needs action, with **My work** and **Team** views for every firm user. |
-| **Clients** | Searchable table of prospects, active and archived engagements. Quick add, CSV import with preview, bulk actions, side drawer to edit fee, chance, effort and eligibility. |
-| **Plan** | Exact optimization (mixed-integer program, HiGHS solver) of which prospects to take on, by qualification, with existing commitments protected. Comparison with a first-come baseline, explanations by re-solving, scenarios that never touch live data, approval before anything changes. Sub-views: pricing, screening decision tree, capacity reserve (newsvendor), hiring (Monte Carlo). |
-| **Work** | Open steps by who acts next, and a day-level schedule (second MILP) that respects skills, availability, order and deadlines. Managers approve proposals selectively. |
-| **Client portal** | Mobile-first. The client sees only what they owe, status and messages. Submissions go to staff review, and only acceptance unlocks the next step. |
-| **Performance** | Estimate vs actual effort and where elapsed time goes (client waiting vs internal waiting). Hidden when there is too little data. |
+| **Sign in** | Each person (owner, staff, client) has their own account. |
+| **Today** | What needs attention, grouped by due date, with **My work** and **Team** views. |
+| **Intake** | Staff review intake questionnaires and recommend; the owner approves. |
+| **Clients** | Prospects, active and archived engagements; quick add, CSV import, side drawer. |
+| **Work** | Open steps by who acts next, and a day-by-day schedule the owner approves. |
+| **Plan** | Which prospects to take on (exact optimization, HiGHS), value-based pricing, hiring comparison (Monte Carlo). |
+| **Client portal** | Mobile-first: what the client owes, status and messages. |
+| **Performance** | Estimates vs actual effort, waiting time, proposal outcomes. |
 
 ## Run it
 
@@ -30,7 +33,13 @@ npm install
 npm run dev
 ```
 
-Open the printed local URL. Choose an account on the sign-in screen (demo accounts have no passwords).
+Open the printed local URL and sign in (demo password `demo`). On Windows PowerShell run commands one at a time.
+
+Start of every work session (shows what changed and what others are doing):
+
+```bash
+npm run context
+```
 
 ## Test it
 
@@ -56,9 +65,14 @@ The firm's logo and name are in `brand/` (`logo.png`, `brand.json`). The app sho
 
 ## Documentation
 
+Start with [CLAUDE.md](CLAUDE.md) (how to work here) and [COLLABORATION.md](COLLABORATION.md) (two-person workflow and onboarding).
+
+- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md): purpose, client, what the app does, decisions in context
+- [ROADMAP.md](ROADMAP.md): done, in progress (claims), next
+- [CHANGELOG.md](CHANGELOG.md): what changed and why
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md): look, components, copy rules
+
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): structure, data flow, where things live
 - [docs/MODELS.md](docs/MODELS.md): every model's formulation, assumptions, limits and validation
 - [docs/DECISIONS.md](docs/DECISIONS.md): design and modeling decisions, with reasons
 - [docs/SECURITY.md](docs/SECURITY.md): what the demo does and does not protect, and the gate before real data
-- [docs/STATUS.md](docs/STATUS.md): progress, test results, known gaps, next steps
-- [AGENTS.md](AGENTS.md): rules for coding agents working in this repository
