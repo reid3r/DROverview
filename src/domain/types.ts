@@ -222,7 +222,8 @@ export interface Assumption {
 }
 
 export interface PlanSettings {
-  horizonWeeks: number;
+  /** Rolling planning horizon in calendar months (the first one partial). */
+  horizonMonths: number;
   /** Share of productive hours held back for urgent work and advisory reserve. */
   reserveShare: number;
   capacityMode: "qualified" | "pooled";
@@ -275,6 +276,8 @@ export interface PlanRun {
     extraHours: { resourceId: string; hours: number }[] | null;
     value: number;
     hours: number;
+    /** Chosen start month label for strategy work (null when timing is fixed). */
+    start: string | null;
   }[];
   usage: { id: string; name: string; capacity: number; used: number; committedUse: number; slack: number; binding: boolean }[];
   alternative: string[] | null;

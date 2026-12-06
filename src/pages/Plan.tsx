@@ -1,17 +1,20 @@
 import { useMemo, useState, Fragment } from "react";
 import { useStore } from "../app/store";
-import { buildSelection, planView, activeScenario, totalHours } from "../domain/planInputs";
+import { buildSelection, planView, activeScenario, totalHours, resourcePerson, resourceMonth, engagementTiming, hoursByMonth, HORIZON_CHOICES, type BuiltSelection } from "../domain/planInputs";
 import { currentRun, runPlan, applyPlan, selectionHash, createScenario, switchScenario, deleteScenario, editPlanEngagement, editPlanEmployee, editPlanSettings } from "../app/planActions";
 import { updateEngagement } from "../domain/workflow";
 import { EditableNumber, Icon, money, hours, pct, plural, Spinner, Callout, Seg, UsageBar, go } from "../ui/components";
 import type { PlanRun, Workspace } from "../domain/types";
 import { PricingView } from "./PlanPricing";
 import { HiringView } from "./PlanHiring";
+import { RiskView } from "./PlanRisk";
+import { exportPlan } from "../app/exportPlan";
 
 const SUB = [
   { id: "", label: "Which prospects" },
   { id: "pricing", label: "Pricing" },
   { id: "hiring", label: "Hiring" },
+  { id: "risk", label: "Risk" },
 ];
 
 export function PlanPage({ route }: { route: string[] }) {
@@ -33,6 +36,7 @@ export function PlanPage({ route }: { route: string[] }) {
       {sub === "" && <EngagementPlan />}
       {sub === "pricing" && <PricingView />}
       {sub === "hiring" && <HiringView />}
+      {sub === "risk" && <RiskView />}
     </div>
   );
 }
@@ -86,6 +90,19 @@ function EngagementPlan() {
     for (const o of run.outcomes) if (!o.selected && o.kind === "not-selected") for (const x of o.extraHours ?? []) limitingIds.add(x.resourceId);
   }
   const binding = run && !stale ? run.usage.filter((u) => limitingIds.has(u.id)) : [];
+  // Group the person-month resources that limit the plan by person: "Marcus in Feb, Mar, Apr".
+  const monthShort = (key: string) => built.months.find((m) => m.key === key)?.short ?? key;
+  const limitsByPerson = new Map<string, string[]>();
+  for (const u of binding) {
+    const p = resourcePerson(u.id);
+    limitsByPerson.set(p, [...(limitsByPerson.get(p) ?? []), monthShort(resourceMonth(u.id))]);
+  }
+  const personName = (id: string) => (id === "pool" ? "The team" : (view.employees.find((e) => e.id === id)?.name ?? id));
+  const limitText = [...limitsByPerson].map(([p, ms]) => `${personName(p).split(" ")[0]} in ${ms.join(", ")}`).join("; ");
+  const [hovered, setHovered] = useState<string | null>(null);
+  const hoverInfo = hovered ? built.candidates.find((c) => c.engagement.id === hovered) : undefined;
+  const hoverStart = hovered ? outcomeOf(hovered)?.start : null;
+  const hoverMonths = hoverInfo ? monthHoursFor(built, hoverInfo.engagement.id, hoverStart ?? null) : null;
   const delta = run?.baseline && run.baseline.feasible ? run.objective - run.baseline.objective : null;
   const baselineName = { "first-come": "first come, first served", "highest-value-per-hour": "highest value per hour first", none: "taking no new work" }[view.plan.baseline];
 
@@ -138,7 +155,12 @@ function EngagementPlan() {
           )}
           <div className="spacer" />
           <span className="label" style={{ marginLeft: 12 }}>Planning period</span>
-          <EditableNumber label="Planning horizon in weeks" value={view.plan.horizonWeeks} format={(v) => `${v} weeks`} min={1} max={26} onCommit={(v) => v !== null && editPlanSettings({ horizonWeeks: Math.round(v) })} />
+          <Seg
+            label="Planning period"
+            value={String(view.plan.horizonMonths) as "6" | "12"}
+            options={HORIZON_CHOICES.map((n) => ({ value: String(n) as "6" | "12", label: `${n} months` }))}
+            onChange={(v) => editPlanSettings({ horizonMonths: Number(v) })}
+          />
           <span className="label" style={{ marginLeft: 12 }}>Time held back</span>
           <EditableNumber label="Share of productive hours held in reserve" value={view.plan.reserveShare} scale={100} format={(v) => pct(v)} min={0} max={90} onCommit={(v) => v !== null && editPlanSettings({ reserveShare: v })} />
         </div>
@@ -185,7 +207,13 @@ function EngagementPlan() {
       {/* Result summary */}
       <RunStatus run={run} stale={stale} busy={busy} />
       {run && !stale && run.status === "optimal" && (
-        <div className="card card-pad">
+        <div className="card card-pad stack">
+          <div className="row wrap" style={{ alignItems: "flex-start" }}>
+            <p className="answer" style={{ flex: 1, minWidth: 260 }}>{answerSentence(run, built, limitText)}</p>
+            <button className="btn" onClick={() => exportPlan(run, built)}>
+              Export for Excel
+            </button>
+          </div>
           <div className="summary-row">
             <div className="metric">
               <div className="v">{money(run.objective)}</div>
@@ -198,13 +226,15 @@ function EngagementPlan() {
               </div>
             )}
             <div className="metric">
-              <div className="v">{binding.length ? binding.map((x) => x.name.split(" ")[0]).join(" + ") : "None"}</div>
-              <div className="l">{binding.length ? `Limited by their time · ${binding.map((x) => `${hours(x.used, 0)} of ${hours(x.capacity, 0)}`).join(", ")}` : "Nothing limits it"}</div>
+              <div className="v">{limitsByPerson.size ? [...limitsByPerson.keys()].map((p) => personName(p).split(" ")[0]).join(" + ") : "None"}</div>
+              <div className="l">{limitsByPerson.size ? `Fully booked: ${limitText}` : "Nothing limits it"}</div>
             </div>
           </div>
         </div>
       )}
       {run && !stale && run.status === "infeasible" && <Callout kind="danger">{run.message}</Callout>}
+
+      <MonthlyHours built={built} run={run && !stale && run.status === "optimal" ? run : null} highlight={hoverMonths} highlightName={hoverInfo?.clientName ?? null} reserve={view.plan.reserveShare} />
 
       <div className="grid-main-side">
         {/* Candidate table */}
@@ -240,7 +270,7 @@ function EngagementPlan() {
                   const total = totalHours(c.hours);
                   return (
                     <Fragment key={e.id}>
-                      <tr className="clickable" aria-expanded={open} onClick={() => setExpanded(open ? null : e.id)} style={{ opacity: run && stale ? 0.95 : 1 }}>
+                      <tr className="clickable" aria-expanded={open} onClick={() => setExpanded(open ? null : e.id)} onMouseEnter={() => setHovered(e.id)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(e.id)} onBlur={() => setHovered(null)} tabIndex={0} onKeyDown={(ev) => { if (ev.key === "Enter") setExpanded(open ? null : e.id); }}>
                         <td onClick={(ev) => ev.stopPropagation()}>
                           {isSel && isLive && (
                             <input
@@ -266,6 +296,7 @@ function EngagementPlan() {
                           ) : (
                             <span className="muted small">–</span>
                           )}
+                          {o && isSel && <div className="sub">{o.start ? `Starts ${o.start.split(" ")[0]}` : (c.timing?.label ?? "")}</div>}
                           {e.intakeReview?.status === "submitted" && e.intakeReview.recommendation !== "take-on" && (
                             <div className="sub" style={{ color: "var(--danger)" }}>Staff say {e.intakeReview.recommendation === "decline" ? "decline" : "get more info"}</div>
                           )}
@@ -281,7 +312,7 @@ function EngagementPlan() {
                         <tr>
                           <td />
                           <td colSpan={4} style={{ background: "var(--surface-2)" }}>
-                            <CandidateDetail ws={view} id={e.id} hoursBySkill={c.hours} run={run && !stale ? run : null} onForce={(d) => edit(e.id, { decision: d })} decision={e.decision} />
+                            <CandidateDetail ws={view} id={e.id} hoursBySkill={c.hours} run={run && !stale ? run : null} onForce={(d) => edit(e.id, { decision: d })} decision={e.decision} timing={c.timing?.label ?? ""} />
                           </td>
                         </tr>
                       )}
@@ -330,7 +361,7 @@ function EngagementPlan() {
             <div className="stack" style={{ gap: 14 }}>
               {built.capacity.map((cl) => {
                 const emp = view.employees.find((e) => e.id === cl.employeeId)!;
-                const u = run && !stale ? run.usage.find((x) => x.id === cl.employeeId) : undefined;
+                const u = run && !stale ? sumUsage(run.usage.filter((x) => resourcePerson(x.id) === cl.employeeId)) : undefined;
                 return (
                   <div key={cl.employeeId} className="stack" style={{ gap: 4 }}>
                     <div className="row">
@@ -343,7 +374,7 @@ function EngagementPlan() {
                       <EditableNumber label={`${cl.name} weekly hours`} value={emp.weeklyHours} format={(v) => `${v} h/week`} max={80} onCommit={(v) => v !== null && editPlanEmployee(emp.id, { weeklyHours: v })} overridden={eov[emp.id]?.weeklyHours !== undefined} />
                       <span>·</span>
                       <EditableNumber label={`${cl.name} share of time on client work`} value={emp.productiveShare} scale={100} max={100} format={(v) => `${pct(v)} client work`} onCommit={(v) => v !== null && editPlanEmployee(emp.id, { productiveShare: v })} overridden={eov[emp.id]?.productiveShare !== undefined} />
-                      {limitingIds.has(cl.employeeId) && <span className="tag warning">Limits the plan</span>}
+                      {limitsByPerson.has(cl.employeeId) && <span className="tag warning">Full in {limitsByPerson.get(cl.employeeId)!.join(", ")}</span>}
                     </div>
                   </div>
                 );
@@ -388,7 +419,7 @@ function RunStatus({ run, stale, busy }: { run: PlanRun | null; stale: boolean; 
   );
 }
 
-function CandidateDetail({ ws, id, hoursBySkill, run, onForce, decision }: { ws: Workspace; id: string; hoursBySkill: Record<string, number>; run: PlanRun | null; onForce: (d: "auto" | "force-in" | "force-out") => void; decision: string }) {
+function CandidateDetail({ ws, id, hoursBySkill, run, onForce, decision, timing }: { ws: Workspace; id: string; hoursBySkill: Record<string, number>; run: PlanRun | null; onForce: (d: "auto" | "force-in" | "force-out") => void; decision: string; timing: string }) {
   const o = run?.outcomes.find((x) => x.id === id);
   const skillName = (s: string) => ws.skills.find((k) => k.id === s)?.name ?? (s === "any" ? "Any staff" : s);
   const e = ws.engagements.find((x) => x.id === id)!;
@@ -399,9 +430,10 @@ function CandidateDetail({ ws, id, hoursBySkill, run, onForce, decision }: { ws:
       {o && !o.selected && o.extraHours && o.extraHours.length > 0 && (
         <p className="small">
           To add it without dropping anything selected, you would need about{" "}
-          {o.extraHours.map((x) => `${hours(x.hours)} more from ${ws.employees.find((k) => k.id === x.resourceId)?.name ?? "the team"}`).join(" and ")}. One way to get there; other mixes may work.
+          {o.extraHours.map((x) => `${hours(x.hours)} more from ${ws.employees.find((k) => k.id === resourcePerson(x.resourceId))?.name ?? "the team"} in ${run?.usage.find((u) => u.id === x.resourceId)?.name.split(" · ")[1] ?? resourceMonth(x.resourceId)}`).join(" and ")}. One way to get there; other mixes may work.
         </p>
       )}
+      <p className="small muted">When the work happens: {o?.start ? `starts ${o.start}, then runs about three months` : timing.toLowerCase()}.</p>
       {e.eligibility === "ineligible" && <p className="small">Screening note: {e.eligibilityNote || "Marked not eligible."}</p>}
       <div className="row wrap small" style={{ gap: 6 }}>
         <span className="muted">Hours by skill:</span>
@@ -474,12 +506,94 @@ function ModelExplainer() {
     <div className="stack small" style={{ marginTop: 10, gap: 10 }}>
       <p>It checks every combination of prospects and picks the one worth the most that your team can actually do.</p>
       <ul style={{ margin: 0, paddingLeft: 18 }}>
-        <li>Current clients always come first.</li>
-        <li>Nobody is booked past their available hours.</li>
+        <li>Current clients, and returning clients in tax season, always come first.</li>
+        <li>It plans month by month for the next year, so tax season counts as busy and summer as free.</li>
+        <li>Nobody is booked past their available hours in any month, after holding back time for urgent work.</li>
+        <li>Strategy work can start next month or wait until May, after the April deadline.</li>
         <li>Work only goes to people with the right skills, and every deliverable keeps time for your approval.</li>
         <li>Each prospect counts as its fee minus direct costs.</li>
       </ul>
       <a href="#/settings/model">Technical details</a>
+    </div>
+  );
+}
+
+type Usage = PlanRun["usage"][number];
+
+function sumUsage(us: Usage[]): Usage | undefined {
+  if (!us.length) return undefined;
+  const t = us.reduce((a, u) => ({ ...a, capacity: a.capacity + u.capacity, used: a.used + u.used, committedUse: a.committedUse + u.committedUse, slack: a.slack + u.slack, binding: a.binding || u.binding }), { ...us[0], capacity: 0, used: 0, committedUse: 0, slack: 0, binding: false });
+  return t;
+}
+
+/** One prospect's hours per horizon month, at its chosen (or default) start. */
+function monthHoursFor(built: BuiltSelection, id: string, startLabel: string | null): number[] {
+  const c = built.candidates.find((x) => x.engagement.id === id);
+  if (!c) return [];
+  if (!startLabel) return c.monthHours;
+  const idx = built.months.findIndex((m) => m.label === startLabel);
+  // Timing helpers need a workspace only for "today"; the candidate's own timing already matches the default start.
+  if (idx < 0) return c.monthHours;
+  const t = engagementTiming({ today: built.months[0].start } as Workspace, c.engagement, built.months, idx);
+  return hoursByMonth(c.hours, t).map((h) => totalHours(h));
+}
+
+function answerSentence(run: PlanRun, built: BuiltSelection, limitText: string): string {
+  const n = run.selectedIds.length;
+  // Offer variants for one client (same offer group) count as one prospect.
+  const total = new Set(built.candidates.map((c) => c.engagement.offerGroup ?? c.engagement.id)).size;
+  const later = run.outcomes.filter((o) => o.selected && o.start && built.months.findIndex((m) => m.label === o.start) > 1).length;
+  const parts = [`${n === total ? `Take on all ${n} prospects` : `Take on ${n} of ${total} prospects`} for ${money(run.objective)} in fees after direct costs`];
+  if (later) parts.push(`Start ${later === 1 ? "one strategy client" : `${later} strategy clients`} after tax season`);
+  if (limitText) parts.push(`${limitText.replace(/;/g, " and")} ${limitText.includes(";") ? "are" : "is"} fully booked`);
+  return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(". ") + ".";
+}
+
+/** Team hours by month: committed work, new work in the plan, and what is left, against capacity. */
+function MonthlyHours({ built, run, highlight, highlightName, reserve }: { built: BuiltSelection; run: PlanRun | null; highlight: number[] | null; highlightName: string | null; reserve: number }) {
+  const rows = built.months.map((m, i) => {
+    const cap = built.capacity.reduce((s, c) => s + c.months[i].net, 0);
+    let committed = built.book.monthHours[i] + built.commitments.reduce((s, c) => s + (c.monthHours[i] ?? 0), 0);
+    let planned = 0;
+    if (run) {
+      const us = run.usage.filter((u) => resourceMonth(u.id) === m.key);
+      committed = us.reduce((s, u) => s + u.committedUse, 0);
+      planned = us.reduce((s, u) => s + u.used - u.committedUse, 0);
+    }
+    const full = run ? run.usage.some((u) => resourceMonth(u.id) === m.key && u.binding) : false;
+    return { m, cap, committed, planned, full, hl: highlight?.[i] ?? 0 };
+  });
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.cap, r.committed + r.planned)));
+  return (
+    <div className="card card-pad stack">
+      <div className="row wrap">
+        <h2>Team hours by month</h2>
+        <span className="spacer" />
+        <div className="legend small muted">
+          <span><i className="sw committed" /> Already committed</span>
+          <span><i className="sw planned" /> New in plan</span>
+          <span><i className="sw cap" /> Hours available</span>
+          {highlightName && <span><i className="sw hl" /> {highlightName}</span>}
+        </div>
+      </div>
+      <div className="months" role="img" aria-label="Team hours by month: committed, new, and available">
+        {rows.map((r) => (
+          <div key={r.m.key} className={`mcol ${r.m.seasonFactor > 1 ? "season" : ""}`} title={`${r.m.label}: ${Math.round(r.committed)} h committed, ${Math.round(r.planned)} h new, ${Math.round(r.cap)} h available`}>
+            <div className="mbar">
+              <span className="cap" style={{ bottom: `${(r.cap / max) * 100}%` }} />
+              <span className="committed" style={{ height: `${(r.committed / max) * 100}%` }} />
+              <span className="planned" style={{ bottom: `${(r.committed / max) * 100}%`, height: `${(r.planned / max) * 100}%` }} />
+              {r.hl > 0.05 && <span className="hl" style={{ height: `${Math.max(2, (r.hl / max) * 100)}%` }} />}
+            </div>
+            <div className="mlabel">
+              {r.m.short}
+              {r.full && <b aria-label="fully booked"> ·</b>}
+            </div>
+            <div className="mval">{Math.round((100 * (r.committed + r.planned)) / Math.max(1, r.cap))}%</div>
+          </div>
+        ))}
+      </div>
+      <p className="small muted">Tax season months are shaded. Percent is hours booked out of hours available after holding back {pct(reserve)} for urgent work.</p>
     </div>
   );
 }

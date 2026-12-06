@@ -293,7 +293,7 @@ function ModelDoc() {
         <p className="small"><strong>Decisions:</strong> x<sub>i</sub> ∈ {"{0,1}"} take on prospect i; z<sub>isr</sub> ≥ 0 hours of skill s for engagement i done by person r.</p>
         <p className="small"><strong>Constraints:</strong> Σ<sub>r qualified for s</sub> z<sub>isr</sub> = a<sub>is</sub> x<sub>i</sub>; Σ<sub>i,s</sub> z<sub>isr</sub> ≤ H<sub>r</sub>; x<sub>i</sub> = 1 for active engagements and required prospects; x<sub>i</sub> = 0 for ineligible or excluded ones; Σ<sub>i in offer group</sub> x<sub>i</sub> ≤ 1.</p>
         <p className="small"><strong>Solver:</strong> HiGHS (open source, MIT) compiled to WebAssembly, run in a background worker, exact optimality gap 0. Ties broken by fewest hours; hours then placed on the least costly qualified people. Explanations re-solve with each prospect flipped and compute the minimum extra hours needed to add it.</p>
-        <p className="small muted"><strong>Limits:</strong> hours are horizon totals (not day by day); hours of one skill may be split between qualified people; chance of signing scales value but hours are reserved in full; active engagements' remaining work is assumed to fall inside the horizon.</p>
+        <p className="small muted"><strong>Limits:</strong> hours are monthly totals per person (days are checked by the schedule); hours of one skill may be split between qualified people; strategy work can start next month or in May; work past the planning period counts only its share inside it.</p>
       </div>
       <div className="card card-pad stack">
         <h2>Day-level schedule (mixed-integer program)</h2>
@@ -303,9 +303,9 @@ function ModelDoc() {
         <h2>Other models</h2>
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
           <li><strong>Pricing:</strong> fully loaded cost = Σ hours × loaded rate + direct expenses + overhead per hour × hours; floor = full cost ÷ (1 − margin). Contribution and fully loaded profit are shown separately.</li>
-          <li><strong>Screening:</strong> decision tree with rollback; maximin and minimax regret when probabilities are not trusted.</li>
-          <li><strong>Capacity reserve:</strong> newsvendor over discrete demand, exact enumeration of every whole hour, smallest Q on ties, critical-ratio cross-check.</li>
-          <li><strong>Hiring:</strong> seeded Monte Carlo with common random numbers across options, P10/P50/P90, standard error.</li>
+          <li><strong>Hire now, wait, or contract help (Risk):</strong> decision tree folded back with expected values; payoffs from the hiring simulation, split into lower, typical and higher demand.</li>
+          <li><strong>Time to hold back (Risk):</strong> newsvendor over discrete demand, exact enumeration of every whole hour, critical ratio Cu ÷ (Cu + Co) as a cross-check.</li>
+          <li><strong>Hiring:</strong> monthly Monte Carlo on the plan's rules (same hours, buffer, season), common random numbers across options, chance of reaching +20%, P10/P50/P90, standard error.</li>
         </ul>
       </div>
       <div className="card card-pad stack">
@@ -317,7 +317,7 @@ function ModelDoc() {
           <li>60 random qualification-aware instances agree with an independent brute-force and max-flow oracle that does not use the solver.</li>
           <li>Edge cases: equal capacity, zero hours, negative values, NaN rejected, ties reported, empty input, ineligible and excluded prospects, commitments above capacity (infeasible with exact shortfall), offer groups, owner-only work.</li>
           <li>Schedule: preparation to E2 and review to E1 with review after preparation; infeasible when the reviewer has no time; no double booking; cycles and unqualified steps rejected; locks kept; carry-over; a 24-step instance verified by an independent constraint checker.</li>
-          <li>Pricing $600 at 25% → $800; decision tree EV $300 vs $120; newsvendor Q = 20 and 30 tie at $10, choose 20; simulation reproducible, zero-variance case equals hand calculation, identical options differ by exactly zero.</li>
+          <li>Pricing $600 at 25% → $800; decision tree EV $300 vs $120; Brilliant Color (course): stock 300 cases, expected profits $7.5K, $11.7K, $12.5K by tree and by newsvendor; simulation reproducible, no-randomness case equals hand calculation, Monte Carlo mean matches the analytic mean, identical options differ by exactly zero; start-month choice hand solved ($1,790).</li>
         </ul>
       </div>
     </div>

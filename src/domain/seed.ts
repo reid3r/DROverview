@@ -1,3 +1,4 @@
+import { ASSUMPTIONS as A } from "./assumptions";
 /**
  * Fictional demonstration workspace. Every person, client, fee and effort figure here is
  * synthetic and labeled as such. Nothing is taken from a real firm's records.
@@ -18,7 +19,7 @@ import type {
 import { addWorkdays, nextWorkday, addDays } from "./dates";
 import { instantiateTasks, recomputeStates } from "./workflow";
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const SKILLS = [
   { id: "admin", name: "Client coordination", description: "Engagement letters, scheduling, filing and sending copies." },
@@ -210,8 +211,8 @@ export function seedAssumptions(at: string): Assumption[] {
   // and are entered by the owner, never shipped in this repository.
   return [
     { key: "fees", label: "Fees, effort, chances and costs", value: 0, unit: "n/a", source: "synthetic", notes: "Every client, fee, effort estimate and probability in the demo is fictional.", updatedAt: at },
-    { key: "overheadPerHour", label: "Overhead per labor hour (pricing view)", value: 25, unit: "$ per hour", source: "synthetic", notes: "Placeholder. Replace with your overhead pool divided by productive hours.", updatedAt: at },
-    { key: "reserveShare", label: "Share of client-work time held in reserve", value: 0.15, unit: "share", source: "synthetic", notes: "Editable on the Plan page. The Capacity reserve view suggests a level from your demand assumptions.", updatedAt: at },
+    { key: "overheadPerHour", label: "Overhead per labor hour (pricing, risk)", value: A.overheadPerHour.value, unit: "$ per hour", source: "synthetic", notes: "Placeholder. Replace with your overhead pool divided by productive hours.", updatedAt: at },
+    { key: "reserveShare", label: "Share of client-work time held in reserve", value: 0.15, unit: "share", source: "synthetic", notes: "Editable on the Plan page. The Risk view suggests a level from your demand assumptions.", updatedAt: at },
     { key: "productiveShare", label: "Share of paid time on client work", value: 0.85, unit: "share", source: "synthetic", notes: "Set per person in Team settings. The owner's share is lower because of firm management.", updatedAt: at },
     { key: "advisoryPremium", label: "Advisory earns more per hour than compliance", value: 0, unit: "owner to confirm", source: "owner", notes: "Context only. Never applied as a multiplier to fees; each engagement has its own fee.", updatedAt: at },
   ];
@@ -314,7 +315,7 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
     notifications: [],
     audit: [{ id: "a-seed", at, actor: "System", action: "Demo created", detail: "Fictional demonstration data loaded." }],
     assumptions: seedAssumptions(at),
-    plan: { horizonWeeks: 3, reserveShare: 0.15, capacityMode: "qualified", chargeLabor: false, baseline: "first-come" },
+    plan: { horizonMonths: 12, reserveShare: 0.15, capacityMode: "qualified", chargeLabor: false, baseline: "first-come" },
     reminders: { firstAfterDays: 3, everyDays: 4, maxReminders: 3, quietWeekends: true },
     screening: { enabled: true },
     scenarios: [],

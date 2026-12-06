@@ -45,9 +45,11 @@ describe("demo data and plan", () => {
     const base = await baselineSelection(solver, b.input, "first-come");
     expect(r.objective).toBeGreaterThanOrEqual(base.objective);
     expect(r.objective).toBeGreaterThan(base.objective);
-    const harbor = r.outcomes.find((o) => o.id === "eng-p-harbor")!;
-    expect(harbor.selected).toBe(false);
-    expect(harbor.extraHoursToAdd?.[0].resourceId).toBe("emp-marcus");
+    // Capacity is per person per month: Marcus's tax-season months are what limit the plan.
+    expect(r.usage.some((u) => u.binding && /^emp-marcus@\d{4}-(02|03|04)$/.test(u.id))).toBe(true);
+    // Strategy prospects that do not fit before April are moved to start in May.
+    const later = r.selectedIds.filter((id) => id.endsWith("#start" + b.months.findIndex((m) => m.calendarMonth === 4)));
+    expect(later.length).toBeGreaterThan(0);
     // unknown fee is excluded, not treated as $0
     expect(b.excluded.map((x) => x.engagement.id)).toContain("eng-p-boone");
     expect(b.input.candidates.find((c) => c.id === "eng-p-boone")).toBeUndefined();
@@ -213,7 +215,9 @@ describe("intake review and screening rule", () => {
     // Owner approves the decline recommendation for Northgate: it becomes ineligible for the plan
     ws = decideIntakeReview(ws, owner, "eng-p-north", true);
     expect(ws.engagements.find((e) => e.id === "eng-p-north")!.eligibility).toBe("ineligible");
-    expect(buildSelection(ws).input.candidates.find((c) => c.id === "eng-p-north")!.eligible).toBe(false);
+    const north = buildSelection(ws).input.candidates.filter((c) => c.id.split("#start")[0] === "eng-p-north");
+    expect(north.length).toBeGreaterThan(0);
+    expect(north.every((c) => c.eligible === false)).toBe(true);
     // Sending back needs a note and reopens it for staff
     expect(() => decideIntakeReview(ws, owner, "eng-p-harbor", false)).toThrow(/Say what/);
     ws = decideIntakeReview(ws, owner, "eng-p-harbor", false, "Check the 1099s");

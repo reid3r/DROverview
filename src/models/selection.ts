@@ -48,6 +48,11 @@ export interface SelectionCandidate {
   group?: string;
   /** Used only for deterministic ordering and baselines. */
   order?: number;
+  /**
+   * Variants of one engagement (for example different start months) share a family id and a group,
+   * so at most one runs. Explanations flip the whole family, not one variant.
+   */
+  family?: string;
 }
 
 export interface SelectionInput {
@@ -470,6 +475,7 @@ export async function solveSelection(
 
   // Explanations
   const outcomes: CandidateOutcome[] = [];
+  const familyCache = new Map<string, Pick<CandidateOutcome, "flippedObjective" | "flipDelta" | "extraHoursToAdd" | "reason">>();
   for (const c of input.candidates) {
     const sel = c.committed || selectedSet.has(c.id);
     const labor = input.chargeLabor ? laborFor(input, final.b, final.r.values, c.id) : 0;
@@ -506,33 +512,57 @@ export async function solveSelection(
     }
 
     if (options.explain !== false && !c.committed && (o.kind === "selected" || o.kind === "not-selected" || o.kind === "forced-in")) {
-      const fixIn = new Set<string>();
-      const fixOut = new Set<string>();
-      if (sel) fixOut.add(c.id);
-      else fixIn.add(c.id);
-      const bf = build(input, { fixIn, fixOut });
-      const rf = await solver.solve(bf.model, so);
-      solves++;
-      if (rf.status === "optimal") {
-        o.flippedObjective = optionalObjective(input, bf, rf.values);
-        o.flipDelta = o.flippedObjective - objective;
-      } else {
-        o.flippedObjective = null;
-        o.flipDelta = null;
-      }
-      if (!sel) {
-        // Hours needed to add c on top of the chosen plan, keeping everything else selected.
-        const inSet = new Set([...selectedIds, c.id]);
-        const outSet = new Set(input.candidates.filter((k) => !k.committed && !inSet.has(k.id)).map((k) => k.id));
-        o.extraHoursToAdd = await shortfallFor(solver, input, inSet, outSet);
-        solves++;
-        if (o.flippedObjective === null) {
-          o.reason = "Does not fit even if other optional work is dropped.";
-        } else if (o.flipDelta !== null && o.flipDelta !== undefined) {
-          o.reason = `Including it would change total contribution by ${fmtMoney(o.flipDelta)}.`;
+      const fam = c.family ?? c.id;
+      const members = input.candidates.filter((k) => !k.committed && (k.family ?? k.id) === fam);
+      const famSel = members.some((k) => selectedSet.has(k.id));
+      const cached = familyCache.get(fam);
+      if (cached) {
+        Object.assign(o, cached, { kind: o.kind, contributionInPlan: o.contributionInPlan, selected: o.selected });
+        if (!sel && famSel) {
+          o.reason = "Another start month for this engagement is in the plan.";
+          o.flipDelta = null;
+          o.extraHoursToAdd = null;
         }
-      } else if (o.kind === "selected" && o.flipDelta !== null && o.flipDelta !== undefined) {
-        o.reason = `Dropping it would change total contribution by ${fmtMoney(o.flipDelta)}.`;
+      } else {
+        let flipped: number | null = null;
+        if (famSel) {
+          const bf = build(input, { fixOut: new Set(members.map((k) => k.id)) });
+          const rf = await solver.solve(bf.model, so);
+          solves++;
+          flipped = rf.status === "optimal" ? optionalObjective(input, bf, rf.values) : null;
+        } else {
+          for (const k of members) {
+            const bf = build(input, { fixIn: new Set([k.id]) });
+            const rf = await solver.solve(bf.model, so);
+            solves++;
+            if (rf.status === "optimal") {
+              const v = optionalObjective(input, bf, rf.values);
+              if (flipped === null || v > flipped + 1e-9) flipped = v;
+            }
+          }
+        }
+        o.flippedObjective = flipped;
+        o.flipDelta = flipped === null ? null : flipped - objective;
+        if (!famSel) {
+          // Hours needed to add the first variant on top of the chosen plan, keeping everything else selected.
+          const first = members[0];
+          const inSet = new Set([...selectedIds, first.id]);
+          const outSet = new Set(input.candidates.filter((k) => !k.committed && !inSet.has(k.id)).map((k) => k.id));
+          o.extraHoursToAdd = await shortfallFor(solver, input, inSet, outSet);
+          solves++;
+          if (o.flippedObjective === null) {
+            o.reason = "Does not fit even if other optional work is dropped.";
+          } else if (o.flipDelta !== null && o.flipDelta !== undefined) {
+            o.reason = `Including it would change total contribution by ${fmtMoney(o.flipDelta)}.`;
+          }
+        } else if (o.flipDelta !== null && o.flipDelta !== undefined) {
+          o.reason = `Dropping it would change total contribution by ${fmtMoney(o.flipDelta)}.`;
+        }
+        familyCache.set(fam, { flippedObjective: o.flippedObjective, flipDelta: o.flipDelta, extraHoursToAdd: o.extraHoursToAdd, reason: o.reason });
+        if (!sel && famSel) {
+          o.reason = "Another start month for this engagement is in the plan.";
+          o.flipDelta = null;
+        }
       }
     }
     outcomes.push(o);

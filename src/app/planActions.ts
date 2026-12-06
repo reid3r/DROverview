@@ -1,5 +1,5 @@
 import type { PlanRun, Scenario, ScheduleRun, Workspace, Engagement, Employee, PlanSettings } from "../domain/types";
-import { buildSelection, buildSchedule, hashInput, planView, totalHours } from "../domain/planInputs";
+import { buildSelection, buildSchedule, hashInput, planView, totalHours, engagementOf, startOf } from "../domain/planInputs";
 import { audit, newId, stamp, WorkflowError, roleLabel, notify } from "../domain/workflow";
 import { runSelection, runSchedule } from "./solverClient";
 import { act, getState, setBusy, toast } from "./store";
@@ -24,6 +24,14 @@ export async function runPlan(): Promise<void> {
   try {
     const { result, baseline } = await runSelection(built.input, view.plan.baseline);
     const all = [...built.candidates, ...built.commitments];
+    // Strategy prospects come as start-month variants; report one outcome per engagement.
+    const uniq = (ids: string[]) => [...new Set(ids.map(engagementOf))];
+    const byEng = new Map<string, (typeof result.outcomes)[number]>();
+    for (const o of result.outcomes) {
+      const id = engagementOf(o.id);
+      const prev = byEng.get(id);
+      if (!prev || (o.selected && !prev.selected)) byEng.set(id, o);
+    }
     const run: PlanRun = {
       id: newId("run"),
       at: stamp(ws),
@@ -32,12 +40,15 @@ export async function runPlan(): Promise<void> {
       status: result.status,
       message: result.message,
       objective: result.objective,
-      selectedIds: result.selectedIds,
-      baseline: baseline ? { policy: view.plan.baseline, ...baseline } : null,
-      outcomes: result.outcomes.map((o) => {
-        const info = all.find((c) => c.engagement.id === o.id);
+      selectedIds: uniq(result.selectedIds),
+      baseline: baseline ? { policy: view.plan.baseline, ...baseline, selectedIds: uniq(baseline.selectedIds) } : null,
+      outcomes: [...byEng.values()].map((o) => {
+        const id = engagementOf(o.id);
+        const info = all.find((c) => c.engagement.id === id);
+        const st = startOf(o.id);
         return {
-          id: o.id,
+          id,
+          start: st === null ? null : (built.months[st]?.label ?? null),
           selected: o.selected,
           kind: o.kind,
           reason: o.reason,
@@ -48,7 +59,7 @@ export async function runPlan(): Promise<void> {
         };
       }),
       usage: result.usage,
-      alternative: result.alternativeOptimum,
+      alternative: result.alternativeOptimum ? uniq(result.alternativeOptimum) : null,
       shortfall: result.shortfall,
       solves: result.solves,
       millis: Math.round(result.millis),
@@ -157,8 +168,8 @@ export function editPlanEmployee(id: string, patch: Partial<Pick<Employee, "week
 
 export function editPlanSettings(patch: Partial<PlanSettings>) {
   act((ws) => {
-    if (patch.horizonWeeks !== undefined && (!Number.isInteger(patch.horizonWeeks) || patch.horizonWeeks < 1 || patch.horizonWeeks > 26))
-      throw new WorkflowError("Horizon must be 1 to 26 weeks.");
+    if (patch.horizonMonths !== undefined && (!Number.isInteger(patch.horizonMonths) || patch.horizonMonths < 3 || patch.horizonMonths > 18))
+      throw new WorkflowError("Planning period must be 3 to 18 months.");
     if (patch.reserveShare !== undefined && (!(patch.reserveShare >= 0) || patch.reserveShare >= 1)) throw new WorkflowError("Reserve must be between 0% and 99%.");
     if (ws.activeScenarioId === "live") return { ...ws, plan: { ...ws.plan, ...patch } };
     return { ...ws, scenarios: ws.scenarios.map((s) => (s.id === ws.activeScenarioId ? { ...s, overrides: { ...s.overrides, plan: { ...s.overrides.plan, ...patch } } } : s)) };

@@ -1,56 +1,189 @@
 # Models, assumptions and validation
 
-All models live in `src/models` and are tested in `tests/models` before being connected to the interface. Run `npm run check` to reproduce every result below.
+All models live in `src/models` and are tested in `tests/models` (and `tests/domain` where they meet the firm's data) before they reach the screens. `npm run check` reproduces every result below.
 
-## 1. Engagement selection (P0) — `selection.ts`
-**Goal.** Maximize the expected contribution of optional work accepted in the horizon.
+Each model is written the way the course writes them (Week 5 "GAP" slide): **D**ecisions, **R**andom variables (or fixed parameters when nothing is random), **O**bjective, **C**onstraints. Then how it is solved and how it is checked.
 
-**Decisions.** `x_i ∈ {0,1}` take on prospect i. `z_isr ≥ 0` hours of skill s for engagement i done by person (or pool) r.
+## 0. Shared rules (one source of truth)
 
-**Parameters.** `v_i = p_i × (fee_i − direct_i)` (p = chance of signing; blank chance means 1, shown as an assumption). `a_is` remaining hours of skill s (from the engagement's task template, scaled if the total was edited). `H_r` net hours = (weekly hours × weeks − time off) × client-work share × (1 − reserve). `Q(s)` people qualified for s.
+Every model uses the same three things, so the plan, the day schedule and the hiring simulation cannot disagree.
 
-**Constraints.**
-- `Σ_{r∈Q(s)} z_isr = a_is x_i` (work goes only to qualified people)
-- `Σ_{i,s} z_isr ≤ H_r` (nobody over their net hours)
-- `x_i = 1` for active engagements (commitments are placed inside the model, so nothing is subtracted twice) and for prospects the owner requires
-- `x_i = 0` for ineligible, excluded, or unstaffable prospects
-- `Σ_{i∈g} x_i ≤ 1` per offer group (mutually exclusive variants)
+| Rule | Where | Value |
+| --- | --- | --- |
+| Net hours of a person in a period | `src/models/capacity.ts` `netHours` | paid = weekly hours ÷ workdays a week × workdays × season factor; productive = max(0, paid − time off) × client-work share; net = productive × (1 − buffer) |
+| Buffer held back for urgent work | `ASSUMPTIONS.reserveShare` | 15% |
+| Owner prepares returns | `ASSUMPTIONS.ownerPreparesReturns` | No (owner reviews, signs off and does strategy) |
+| Tax season calendar | `ASSUMPTIONS.seasonReturnShare`, `seasonHoursFactor` | Feb to Apr carry 69% of return work; staff work up to 20% longer weeks then |
+| Partial work | `planInputs.shareInHorizon` | A job that runs past the plan period counts only the share done inside it |
 
-**Objective options.** Contribution (default; salaried time is a constraint, not a cash cost this month) or contribution minus loaded labor (`− Σ c_r z_isr`).
+All assumptions live in `src/domain/assumptions.ts`. Each has a value, unit, source (IRS deadline, owner goal, approximate from the interview, course, derived, or **placeholder, to confirm with David**) and a note. The Hiring and Risk screens list sources; "Export for Excel" writes them out.
 
-**Solution procedure.** HiGHS MIP with relative gap 0. Phase 2 re-solves with the objective fixed at its optimum and minimizes hours (tie-break). Phase 3 fixes the selection and places hours on the least costly qualified people. A no-good cut checks for a different selection with the same objective. Each optional prospect is explained by re-solving with its decision flipped; a left-out prospect also gets the minimum extra hours (by person) to add it on top of the plan, from a slack LP.
+## 1. Which prospects to take on (selection MILP) · `selection.ts`, `planInputs.ts`
 
-**Infeasibility.** If commitments plus required work do not fit, the result is `infeasible` with the exact hours short per person (slack LP). Negative capacity is never clamped to zero.
+The plan period is 6 or 12 calendar months starting today (the current month is partial). Hours are tracked per person per month.
 
-**Baselines.** First come, first served (by inquiry date), highest value per hour first, or no new work, each evaluated with the same capacity, costs and constraints.
+**D.** `x_i ∈ {0,1}`: take on prospect variant i. Strategy prospects have two variants, start next month or start in May after tax season; at most one variant of an engagement runs. `z_isr ≥ 0`: hours of skill s for i done by resource r, where a resource is a person in a month (`emp-marcus@2027-03`).
 
-**Limits.** Horizon totals, not day timing (the schedule model checks days). Hours of one skill may be split between qualified people. Hours are reserved in full even when chance < 1 (protects commitments, conservative). Active engagements' remaining work is assumed to fall inside the horizon.
+**R.** None: this is a deterministic plan on expected hours. Uncertainty is handled by the 15% buffer (sized in section 6) and tested by the simulation (section 4).
 
-**Validation** (`tests/models/selection.test.ts`):
-- Spec fixture (owner 12 h, staff 20 h; A 6000/2400 (8,12), B 4500/1500 (6,8), C 4000/1200 (6,12), D 1800/1000 (2,6)): B + C = $5,800 using (12, 20). All 16 subsets enumerated by hand and by oracle (9 feasible). Capacity (0,0): nothing. Force A: A + D = $4,400 using (10,18). Owner 14: A + B = $6,600 using (14,20). Edits recompute.
-- Greedy failure: cap 10, A (9, 6 h), B and C (7, 5 h): optimum B + C = 14; value-per-hour greedy and first-come both get 9.
-- Edge cases: equality, zero-hour work, negative value, NaN and negative hours rejected, ties with alternative reported, empty input, forbidden and ineligible, commitments above capacity (infeasible, shortfall 4 h), commitments protected, offer groups, owner-only skills, overlapping qualifications counted once, labor charging.
-- 60 random qualification-aware instances agree with an independent oracle (subset enumeration + max-flow feasibility, no LP).
+Parameters:
+- `v_i` = (fee − direct costs) × share of the work inside the plan period × (1 − 1% for each month a strategy client waits).
+- `a_is,m` = hours of skill s in month m, from the engagement's task template, spread by its timing:
+  - returns follow the season shares;
+  - strategy work runs 3 months from its start;
+  - active work runs from today to its due date.
+- `H_r` = net hours of person p in month m (section 0).
+- Returning clients (160 individual + 32 business returns at 95% retention) are a commitment called `book-returning`, so tax season is full before any prospect is considered.
 
-## 2. Day-level schedule (P0 simplified) — `schedule.ts`
-Each ready staff step j gets one owner (`w_je`), hours per person per working day (`h_jet`) and a completion day (`c_jt`, monotone). Enforced: daily availability, no double booking, release days, hard deadlines inside the horizon, locked and in-progress owners, precedence with a next-day rule (no intraday claims). Objective weights (documented in code): 1000 per hour carried past the horizon, 10 per open step-day, 25 per reassignment, 0.05 per labor dollar. If deadlines cannot all be met, a repair run relaxes them with a 5000-per-day lateness penalty and reports which steps would be late; deadlines are never moved automatically. Cycles and steps nobody is qualified for are rejected before solving. Steps behind open client requests are excluded and listed with the reason.
+**O.** Maximize `Σ v_i x_i`.
 
-**Validation** (`tests/models/schedule.test.ts`): spec fixture assigns preparation to E2 and review to E1 the next day; infeasible when E1 has no time; no double booking; cycle and no-eligible rejection; locks; carry-over; release and current-owner preference; a 24-step, 4-person, 10-day instance checked by an independent constraint checker.
+**C.**
+- `Σ_{r∈Q(s,m)} z_isr = a_is,m x_i`: work goes only to people qualified for it, in the month it happens.
+- `Σ_{i,s} z_isr ≤ H_r`: nobody goes over their net hours in any month.
+- `x_i = 1` for commitments (returning book, active work) and owner-required prospects; `x_i = 0` for ineligible or excluded ones.
+- `Σ_{i∈g} x_i ≤ 1` per offer group and per engagement's start-month variants.
 
-## 3. Pricing (P1) — `pricing.ts`
-Contribution = fee − direct expenses. Full cost = Σ hours × loaded rate + direct expenses + overhead per hour × hours (method stated). Floor = full cost ÷ (1 − target margin), margin in [0, 1). Fee options compared by expected contribution under user-stated acceptance chances (a sensitivity, not "optimal pricing"). Tests: $600 at 25% → $800; margins ≥ 1 or < 0 rejected; contribution − fully loaded profit = labor + overhead.
+**Solved by.** HiGHS MIP with relative gap 0, then:
+- a tie-break that keeps the same value with fewer hours;
+- placement on the cheapest qualified people;
+- a check for a different selection with the same value.
 
-## 3b. Value-based fee — `pricing.ts` `suggestFee`
-Fixed fee = estimated first-year tax savings × your share, never below the cost floor. Agreed up front, not contingent on results. Test: $50,000 × 25% = $12,500; with $8,000 savings the $3,000 floor applies.
+Each prospect is explained by re-solving with it flipped (all start months together). A left-out prospect also gets the smallest extra hours per person and month that would let it in.
 
-## 4. Screening decision tree (P1, not shown in the app) — `decisionTree.ts`
-Routes: full consultation, short screen first, refer out. Rollback from terminal values; probabilities validated to sum to 1; consistency warning when the screen implies more fits than the overall rate. Maximin and minimax regret shown when probabilities are not trusted. Tests: spec routing fixture (EV 300 vs 120), umbrella example, Lucky Strike criteria from the course slides.
+**Checked by** (`tests/models/selection.test.ts`, `tests/models/monthly.test.ts`, `tests/domain/workflow.test.ts`):
+- The spec fixture gives B + C = $5,800, plus all 16 subsets by hand and by an independent oracle.
+- A greedy-failure case.
+- 60 random instances agree with the oracle.
+- **Start month, hand solved.** The owner has 10 h in January and 20 h in May. X needs 15 h and is worth $1,000 now or $990 in May; Y needs 8 h in January and is worth $800. Best is Y now and X in May, $1,790. With 25 h in January both start now, $1,800. Two start months of one engagement never both run.
+- Demo: Marcus's February to April is fully booked, strategy prospects move to May, and the plan beats first come.
 
-## 5. Capacity reserve (P1, not shown in the app) — `newsvendor.ts`
-Reserve Q owner hours before uncertain late advisory demand D. Minimize `E[Cu (D − Q)+ + Co (Q − D)+]` by exact enumeration of every whole hour up to available capacity; ties pick the smallest Q; critical ratio reported as a cross-check. Tests: demand 10/20/30 at .25/.5/.25, Cu 3, Co 1: Q = 20 and 30 tie at 10, choose 20; capacity cap; zero-cost endpoints.
+## 2. Day schedule (MILP) · `schedule.ts`
 
-## 6. Hiring simulation (P1) — `simulation.ts`
-Seeded weekly Monte Carlo (mulberry32) with documented event order: absences, hire ramp, compliance season, advisory inquiries (accepted only if the projected backlog stays under a limit), allocation (compliance first), recognition on completion. All options run on the same draws (common random numbers). Reports mean, median, P10/P90, difference vs no hire with a 95% Monte Carlo interval, chance of beating no hire, advisory turned away, utilization. Tests: reproducible seed, zero-variance run equals hand calculation, identical options differ by exactly 0, idle hire costs exactly its weekly cost, standard error shrinks with trials, sampler range and mean.
+**D.** Who does each ready step (`w_je`), hours per person per day (`h_jet`), completion day (`c_jt`).
+
+**R.** None.
+
+**O.** Minimize, in order of weight: hours carried past the horizon (1000), open step-days (10), reassignments (25), labor dollars (0.05).
+
+**C.**
+- Daily net hours from `dailyCapacity`, the same `netHours` with the season factor and the 15% buffer.
+- No double booking.
+- Release days, hard deadlines, locks, and precedence with a next-day rule.
+
+If deadlines cannot all be met, a repair run reports which steps would be late; deadlines are never moved.
+
+**Checked by** `tests/models/schedule.test.ts`: the spec fixture, infeasible cases, cycles, locks, carry-over, and a 24-step instance checked by an independent constraint checker.
+
+## 3. Pricing · `pricing.ts`
+
+**D.** The fee.
+
+**R.** None (acceptance chances in fee comparisons are stated by the user).
+
+**O.** Report the cost floor and a value-based fee.
+
+**C.**
+- Floor = full cost ÷ (1 − target margin).
+- Full cost = labor + overhead × hours + direct costs.
+- Overhead is **$40 an hour everywhere** (`ASSUMPTIONS.overheadPerHour`, placeholder to confirm). The value fee is 25% of estimated first-year savings, never below the floor.
+
+**Checked by:**
+- $600 at 25% gives $800.
+- Contribution minus fully loaded profit equals labor plus overhead.
+- 25% of $50,000 is $12,500.
+- With $8,000 savings the floor applies.
+
+## 4. Hiring simulation (monthly Monte Carlo) · `simulation.ts`, `hiringInputs.ts`
+
+**D.** Which option: current team, seasonal preparer (Jan to Apr), part-time preparer, or full-time associate. A late seasonal option starting in February is used by the decision tree.
+
+**R.** Each trial draws:
+- how many returning clients stay (Binomial(192, 0.95));
+- weekly absences per person (4% a week);
+- strategy inquiries a month (2 to 7);
+- whether each inquiry fits (2/3), signs (60%) and would wait until May (70%);
+- strategy hours (triangular 12/19/32) and fee (triangular $9K/$18K/$32K);
+- new return clients asking December to March (2 to 10 a month).
+
+**O.** For each option report:
+- mean, P10, median and P90 revenue;
+- profit (revenue − hire cost);
+- **chance of reaching last year × 1.2**;
+- difference vs the current team, with standard error and the chance it beats the current team;
+- clients turned away;
+- utilization.
+
+**C.** Three pools of hours each month: owner, preparers, admin. Each person's hours come from section 0, less that trial's absences. Each month runs in this order:
+1. Return work arrives in the season's shape.
+2. New return clients are accepted only if their work fits before April 15.
+3. Every inquiry costs the owner a 1.5 h first meeting.
+4. A signed strategy client starts now if the work fits in the next 3 months; otherwise, if they are willing, in May if it fits then; otherwise they are turned away.
+5. Hours go to returns first, then strategy in order.
+6. Fees count as the work is done.
+
+A hire costs its monthly cost only in months it works. All options use the same draws (common random numbers). Seed 20261209.
+
+**Checked by** (`tests/models/analytics.test.ts`):
+- the fixed seed reproduces exactly;
+- with no randomness the result equals the hand calculation ($5,000 returns + 3 × $1,000 strategy = $8,000);
+- too little owner time turns clients away;
+- identical options differ by exactly $0;
+- a seasonal hire costs $1,000 (one working month) and an all-year one $3,000 when there is no unmet work;
+- **the Monte Carlo mean matches the analytic mean**: 200 clients × 90% × $500 = $90,000, within 4 standard errors over 4,000 trials;
+- bad inputs are rejected.
+
+## 5. Hire now, wait, or contract help (decision tree) · `decisionTree.ts`, `hiringTree.ts`
+
+**D.** At the root:
+- hire a full-time associate now;
+- contract seasonal help now;
+- wait and see.
+
+After waiting, once demand is known: stay as is, or bring in seasonal help late (from February).
+
+**R.** Demand state: lower, typical or higher. Trials are split into thirds by demand (strategy clients who would sign plus new return clients). Chances are the share of trials in each third.
+
+**O.** Maximize expected profit vs the current team. The payoff of each leaf is the average simulated profit difference in that state, on the same draws. Fold back from the leaves: each circle is the probability-weighted average, each square takes the best branch.
+
+**C.** Probabilities add to 1 (validated). Hire now and contract help are chosen before demand is known.
+
+**Checked by** (`tests/domain/hiringTree.test.ts`):
+- **Hand solved.** Hire pays −10, 0, 40 (EV 10); late help pays −5, 5, 20, so waiting is worth (0 + 5 + 20) ÷ 3 = 8.33 and the tree picks hire.
+- On the demo data, each committed branch folds back to exactly the simulation's average for that option.
+- Waiting is worth at least as much as either late choice made blind.
+
+The course routing tree, the umbrella example and the Lucky Strike criteria are also tested.
+
+**Brilliant Color (Week 5 slides).**
+- Cases cost $25 and sell for $100. Demand is 100, 200 or 300 with equal chances.
+- Expected profit is $7,500, $11,667 and $12,500, so stock 300.
+- The newsvendor (Cu 75, Co 25, critical ratio 0.75) and the folded-back tree both give this answer, and the test checks both.
+
+## 6. How much time to hold back (newsvendor) · `newsvendor.ts`, Risk screen
+
+**D.** Q = hours a month held back for new strategy work.
+
+**R.** D = unplanned hours a month. D = inquiries (2 to 7, same chances as the simulation) × (1.5 h first meeting + 2/3 × 60% × 19 h typical strategy work).
+
+**O.** Minimize `E[Cu (D − Q)+ + Co (Q − D)+]`, where:
+- Cu = typical strategy fee per hour − overhead ($18,000 ÷ 19 − $40 = $907);
+- Co = overhead per idle hour ($40).
+
+Solved by exact enumeration of every whole hour. The critical ratio Cu ÷ (Cu + Co) = 96% is reported as a cross-check: hold the smallest Q with P(D ≤ Q) ≥ 96%.
+
+**C.** 0 ≤ Q ≤ hours available.
+
+**Checked by:**
+- Demand 10/20/30 at .25/.5/.25 with Cu 3, Co 1 gives Q = 20 (tied with 30).
+- The capacity cap holds.
+- Zero-cost endpoints behave.
+- Brilliant Color (above).
+
+Demo result: hold back about 64 h a month; the 15% buffer holds 69 h, so the buffer is about right for new work alone. It also absorbs rework.
 
 ## Assumptions policy
-Every number a model uses is editable where it is used. Demo values are fictional and labeled. Figures from the owner interview are kept in private notes and are entered by the owner, never shipped in this public repository.
+
+- Every number a model uses comes from `src/domain/assumptions.ts` or the workspace, with its source shown.
+- Placeholders are labeled "to confirm with David".
+- Demo clients are fictional.
+- Exact figures from the owner interview stay in private notes. Approximate ones are marked "approximate, from interview".

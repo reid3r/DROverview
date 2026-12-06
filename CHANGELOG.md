@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, who, what changed for users, and why. Link the decision in `docs/DECISIONS.md` when there is one.
 
+## 2026-12-04 · Claude (fix plan from `05_Claude_Code_Prompt.md`)
+
+> **Jenna and Rachel: the demo numbers changed.** Plan: $149,474 for all 12 prospects vs $125,777 first come (was $150,445 vs $135,735). Hiring: the chance of reaching last year + 20% is about 33% with the current team and 45% with a seasonal preparer (seasonal: +$828 a year on average; part-time −$11,472; full-time −$46,672). Update slides that quote the old figures.
+
+- **Plan is now 12 months, month by month, with tax season.** Hours are per person per month. Feb to Apr carry most return work and longer weeks. Returning clients fill the season first. Why: a 6-week horizon could not see tax season, so it over-promised strategy work in February.
+- **Strategy clients can start after tax season.** Each strategy prospect can start next month or in May (1% value cost a month waited). The answer says how many start later, and who is fully booked in which months.
+- **One set of rules for every model.** Plan, day schedule and hiring simulation share one capacity function, the 15% buffer, the season calendar and "the owner does not prepare returns". All assumptions are in `src/domain/assumptions.ts` with a source; placeholders say "to confirm with David".
+- **One overhead.** $40 an hour in Pricing, the seed assumptions and the Risk screen (was $25 in one place, $40 in another).
+- **Hiring simulation rebuilt, monthly.** Same rules as the plan, three pools of hours (owner, preparers, admin), returning clients, new return clients by April, strategy clients who can wait until May. It answers "chance of reaching +20%" per option. The histogram fills in as the runs come back.
+- **New Risk tab.** "Hire now, wait, or contract help" as a decision tree folded back with expected values, payoffs from the simulation. "How much time to hold back" with the newsvendor critical ratio Cu / (Cu + Co).
+- **Export for Excel** on the plan, Hiring and Risk: inputs, results per prospect and per person per month, and every assumption with its source. On the shared claude.ai page it copies to the clipboard instead.
+- **Ledger look.** Warm paper background, ink navy, IBM Plex Sans and Source Serif 4, no shadows, results stated as one sentence. Monthly hours chart with hover (hovering a prospect highlights its months).
+- **Tests.** Brilliant Color now checks the course answer (stock 300; $7.5K, $11.7K, $12.5K) by newsvendor and by decision tree. New known-answer tests: capacity and month calendar, start-month choice, monthly simulation (hand check, analytic mean, seasonal cost), decision tree.
+
 ## 2026-12-04 · reid3r (Claude)
 
 - **Handoff and delegation report** in `docs/HANDOFF_REPORT.md`: audit of what is built, every model's formulation, validation and weaknesses, remaining work, course alignment, and a recommended workstream for a teammate. Why: to coordinate the group's remaining work. No app changes.
