@@ -1,5 +1,6 @@
 import type { SelectionInput, SelectionResult, BaselinePolicy } from "../models/selection";
 import type { ScheduleInput, ScheduleResult } from "../models/schedule";
+import type { Adjustment, WhatIfReport } from "../models/whatIf";
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 let worker: Worker | null = null;
@@ -46,4 +47,9 @@ export function runSelection(input: SelectionInput, baseline: BaselinePolicy) {
 
 export function runSchedule(input: ScheduleInput) {
   return call<ScheduleResult>({ kind: "schedule", input });
+}
+
+/** Re-solve the plan under each change. Never changes any data. */
+export function runWhatIf(input: SelectionInput, adjustments: Adjustment[]) {
+  return call<WhatIfReport>({ kind: "whatIf", input, adjustments });
 }

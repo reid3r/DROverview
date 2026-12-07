@@ -2094,3 +2094,16 @@ td.num {
 .seq li.cur strong {
   color: var(--accent-text);
 }
+
+/* ---------- Plan: simple rules and what-ifs ---------- */
+.whatif {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
+}
+.whatif td:first-child {
+  white-space: nowrap;
+}
+.whatif td:last-child {
+  min-width: 200px;
+}

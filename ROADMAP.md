@@ -9,7 +9,7 @@ Add a row in your first commit; remove it when your pull request is merged. If y
 | Who | Branch | What | Main files | Since |
 | --- | --- | --- | --- | --- |
 | reid3r (Claude) | claude/determined-faraday-sv469z | Collaboration setup (this documentation, CI, context script) | `*.md`, `.github/`, `scripts/context.mjs` | 2026-11-29 |
-| Dhiyanesh (Claude) | dhiyanesh/model-fixes | 12-month plan, shared capacity rules, monthly hiring simulation, Risk tab, Excel export; next: optimization comparisons and what-ifs | `src/models/`, `src/domain/`, `src/pages/Plan*.tsx`, `docs/MODELS.md` | 2026-12-06 |
+| Dhiyanesh (Claude) | dhiyanesh/model-fixes | 12-month plan, shared capacity rules, schedule redesign and audit, both simple-rule comparisons and re-solved what-ifs on Plan; open as PR #2 | `src/models/`, `src/domain/`, `src/pages/Plan*.tsx`, `src/pages/Work.tsx`, `docs/MODELS.md` | 2026-12-06 |
 
 ## Next priorities (in order)
 
@@ -32,7 +32,9 @@ Add a row in your first commit; remove it when your pull request is merged. If y
 - Connected workflow: intake review and owner approval, client portal submissions, lead review unlocks next step, reminders (simulated), audit log.
 - Screens: sign-in, Today (My work / Team), Intake, Clients, Work and schedule, Plan (Which prospects, Pricing, Hiring, Risk), Export for Excel, Performance, Settings, client portal.
 - Design: firm logo and website look, white light theme plus dark and auto, visible input boxes, phone layouts without sideways scrolling.
-- Tests: 115 unit and model checks, 33-step browser journey.
+- Tests: 136 unit and model checks, 41-step browser journey.
+- Plan compared with both simple rules on the same constraints; one-change what-ifs by re-solving (Dec 6).
+- Schedule week planner with honest status, past-due handling and approval rules (Dec 6).
 
 ## Known issues and limits
 

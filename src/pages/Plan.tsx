@@ -8,6 +8,7 @@ import type { PlanRun, Workspace } from "../domain/types";
 import { PricingView } from "./PlanPricing";
 import { HiringView } from "./PlanHiring";
 import { RiskView } from "./PlanRisk";
+import { WhatIfPanel } from "./PlanWhatIf";
 import { exportPlan } from "../app/exportPlan";
 
 const SUB = [
@@ -400,6 +401,9 @@ function EngagementPlan() {
           </div>
         </div>
       </div>
+      {run && !stale && run.status === "optimal" && view.plan.capacityMode === "qualified" && !view.plan.chargeLabor && (
+        <WhatIfPanel run={run} built={built} hash={hash} employees={view.employees} />
+      )}
     </div>
   );
 }

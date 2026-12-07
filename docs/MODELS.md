@@ -57,6 +57,21 @@ Each prospect is explained by re-solving with it flipped (all start months toget
 - **Start month, hand solved.** The owner has 10 h in January and 20 h in May. X needs 15 h and is worth $1,000 now or $990 in May; Y needs 8 h in January and is worth $800. Best is Y now and X in May, $1,790. With 25 h in January both start now, $1,800. Two start months of one engagement never both run.
 - Demo: Marcus's February to April is fully booked, strategy prospects move to May, and the plan beats first come.
 
+**Compared with simple rules** (`baselineSelection`, shown for both on the Plan screen). Same hours, skills, commitments and groups:
+- first come, first served: accept in arrival order while the plan still fits;
+- highest value per hour first: accept by fee after direct costs per hour while it still fits.
+
+Demo: recommended $149,474 (12 prospects) vs first come $125,777 (8) vs value per hour $119,054 (6).
+
+**What-ifs** (`whatIf.ts`). Each line changes one input and solves the whole MILP again; nothing is approximated with a shadow price.
+- Extra hours for the one or two busiest people (+1, +5, +10, +40 h over the plan period), placed in the months they are full or within 2% of full. Cost of those hours = hours × their loaded hourly cost; net = gain − cost.
+- Everyone 2% or 5% fewer hours; prospect work or all work 10% longer; fees after direct costs 20% lower or higher.
+- A line whose commitments no longer fit says so; it is never shown as $0.
+
+Demo results: Marcus +1/+5/+10 h add $0, +40 h adds $2,468 (cost $1,800). Priya +5 h adds $1,274 (cost $310), +40 h adds $4,770. Everyone 2% fewer hours costs $10,245; 5% fewer does not fit. All work 10% longer does not fit. Fees ±20% change the value by ±$29,895 with the same prospects.
+
+Checked by `tests/models/whatIf.test.ts` (hand solved: +1 h adds nothing, +5 h adds the second job; value per hour picks the worse job; every row equals the brute-force oracle; inputs are not changed) and `tests/domain/whatIfDemo.test.ts` (the recommendation is at least as good as both rules; gains never fall as hours grow).
+
 ## 2. Day schedule (MILP) · `schedule.ts`
 
 **D.** Who does each ready step (`w_je`), hours per person per day (`h_jet`), completion day (`c_jt`).
@@ -103,6 +118,8 @@ If deadlines cannot all be met, a repair run reports which steps would be late; 
 - With $8,000 savings the floor applies.
 
 ## 4. Hiring simulation (monthly Monte Carlo) · `simulation.ts`, `hiringInputs.ts`
+
+**Illustrative.** Hire costs, demand and sign-up rates are placeholders until David confirms them; the screen says so. The optimization models above are the main result.
 
 **D.** Which option: current team, seasonal preparer (Jan to Apr), part-time preparer, or full-time associate. A late seasonal option starting in February is used by the decision tree.
 

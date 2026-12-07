@@ -8,6 +8,7 @@ import wasmUrl from "highs/runtime?url";
 import { solverFromHighs, type Solver } from "../models/lp";
 import { solveSelection, baselineSelection, type SelectionInput, type BaselinePolicy } from "../models/selection";
 import { solveSchedule, type ScheduleInput } from "../models/schedule";
+import { runWhatIfs, type Adjustment } from "../models/whatIf";
 
 let solverPromise: Promise<Solver> | null = null;
 function getSolver(): Promise<Solver> {
@@ -20,6 +21,7 @@ function getSolver(): Promise<Solver> {
 export type WorkerRequest =
   | { id: number; kind: "selection"; input: SelectionInput; baseline: BaselinePolicy }
   | { id: number; kind: "schedule"; input: ScheduleInput }
+  | { id: number; kind: "whatIf"; input: SelectionInput; adjustments: Adjustment[] }
   | { id: number; kind: "ping" };
 
 self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
@@ -32,6 +34,9 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
       const result = await solveSelection(solver, msg.input);
       const baseline = result.status === "optimal" ? await baselineSelection(solver, msg.input, msg.baseline) : null;
       (self as unknown as Worker).postMessage({ id: msg.id, ok: true, result: { result, baseline } });
+    } else if (msg.kind === "whatIf") {
+      const result = await runWhatIfs(solver, msg.input, msg.adjustments);
+      (self as unknown as Worker).postMessage({ id: msg.id, ok: true, result });
     } else if (msg.kind === "schedule") {
       const result = await solveSchedule(solver, msg.input);
       (self as unknown as Worker).postMessage({ id: msg.id, ok: true, result });

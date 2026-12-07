@@ -81,7 +81,14 @@ try {
   check("Plan objective matches the validated domain result", await page.getByText("$149,474").first().isVisible());
   check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
   check("Limiting resource explained", (await page.getByText(/Fully booked: /).count()) > 0);
+  await page.locator(".whatif tbody tr", { hasText: "Fees after costs 20% higher" }).waitFor({ timeout: 30000 });
+  const ruleRow = (t) => page.locator(".whatif tr", { hasText: t }).first().innerText();
+  check("Both simple rules shown on the same constraints", (await ruleRow("First come, first served")).includes("$125,777") && (await ruleRow("Highest value per hour first")).includes("$119,054"));
+  check("What-if: 5 more hours for Priya re-solved", (await ruleRow("Priya +5 h")).includes("+$1,274"));
+  check("What-if: fewer hours reported as not fitting", (await page.getByText("Committed work no longer fits.").count()) > 0);
   await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
+  await page.locator(".whatif").scrollIntoViewIfNeeded();
+  await page.locator(".whatif").screenshot({ path: `${SHOTS}/01b-plan-whatif.png` });
 
   // 2. Edit an input and see the result go stale
   await page.getByRole("button", { name: /Fee for Grace Wu/ }).click();

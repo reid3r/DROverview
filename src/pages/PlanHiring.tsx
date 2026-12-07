@@ -64,6 +64,9 @@ export function HiringView() {
             <p className="small muted">
               Plays out the next 12 months {st.trials.toLocaleString()} times with different demand, client retention and sick weeks, using the same hours, buffer and tax season as the plan.
             </p>
+            <p className="small">
+              <span className="tag warning">Illustrative</span> Hire costs, demand and sign-up rates are placeholders until David confirms them.
+            </p>
           </div>
           <button className="btn primary" disabled={errs.length > 0} onClick={run}>
             {result && !stale ? "Run again" : `Run the year ${st.trials.toLocaleString()} times`}
