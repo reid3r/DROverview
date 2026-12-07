@@ -7,6 +7,13 @@ import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
+/** Screenshots for the presentation: hide passing toasts so they do not cover content. */
+async function shot(page, path, opts = {}) {
+  const tag = await page.addStyleTag({ content: ".toasts{display:none !important}" });
+  await page.screenshot({ path, fullPage: true, ...opts });
+  await tag.evaluate((n) => n.remove());
+}
+
 const require = createRequire(import.meta.url);
 let playwright;
 try {
@@ -86,9 +93,13 @@ try {
   check("Both simple rules shown on the same constraints", (await ruleRow("First come, first served")).includes("$125,777") && (await ruleRow("Highest value per hour first")).includes("$119,054"));
   check("What-if: 5 more hours for Priya re-solved", (await ruleRow("Priya +5 h")).includes("+$1,274"));
   check("What-if: fewer hours reported as not fitting", (await page.getByText("Committed work no longer fits.").count()) > 0);
-  await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
+  await shot(page, `${SHOTS}/01-plan.png`);
   await page.locator(".whatif").scrollIntoViewIfNeeded();
-  await page.locator(".whatif").screenshot({ path: `${SHOTS}/01b-plan-whatif.png` });
+  {
+    const tag = await page.addStyleTag({ content: ".toasts{display:none !important} .topbar{position:static !important}" });
+    await page.locator(".whatif").screenshot({ path: `${SHOTS}/01b-plan-whatif.png` });
+    await tag.evaluate((n) => n.remove());
+  }
 
   // 2. Edit an input and see the result go stale
   await page.getByRole("button", { name: /Fee for Grace Wu/ }).click();
@@ -194,7 +205,7 @@ try {
   await page.getByRole("button", { name: /Propose schedule/ }).click();
   await page.locator(".planner").waitFor({ timeout: 30000 });
   check("Schedule proposed", true, `${Date.now() - t0} ms`);
-  await page.screenshot({ path: `${SHOTS}/05-schedule.png`, fullPage: true });
+  await shot(page, `${SHOTS}/05-schedule.png`);
   const blockTexts = await page.locator(".planner .sblock .sb-meta strong").allTextContents();
   check("Schedule shows assignments with real hours (no 0 h blocks)", blockTexts.length > 0 && blockTexts.every((x) => x.trim() !== "0 h"), `${blockTexts.length} blocks`);
   const names = await page.locator(".planner .sblock .sb-client").allTextContents();
