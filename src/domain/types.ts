@@ -294,12 +294,17 @@ export interface ScheduleRun {
   status: string;
   message: string;
   days: ISODate[];
-  plans: { id: string; assignee: string | null; hoursByDay: number[]; finishDay: number | null; carriedHours: number; lateDays: number; reassigned: boolean }[];
-  load: { id: string; byDay: number[]; total: number; capacity: number }[];
+  plans: { id: string; assignee: string | null; hoursByDay: number[]; finishDay: number | null; carriedHours: number; lateDays: number; reassigned: boolean; pastDue?: boolean }[];
+  /** capacityByDay: the exact daily hours the model used (net of time off and the reserve). */
+  load: { id: string; byDay: number[]; total: number; capacity: number; capacityByDay?: number[] }[];
   issues: { kind: string; taskIds: string[]; message: string }[];
   blocked: { id: string; reason: string }[];
   millis: number;
   appliedAt: string | null;
+  /** Steps whose proposed assignment the owner approved. Set on approval. */
+  approvedIds?: string[];
+  /** True when only some proposed changes were approved: the mix has not been re-checked by the solver. */
+  partial?: boolean;
 }
 
 export interface Workspace {

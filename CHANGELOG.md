@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, who, what changed for users, and why. Link the decision in `docs/DECISIONS.md` when there is one.
 
+## 2026-12-06 · Dhiyanesh (Claude) · schedule redesign and audit
+
+- **New schedule screen.** Week view (5 working days, previous and next week) or a day list, for the whole team or one person. Every block shows the full client name, the step, its hours and whether it starts, continues or finishes that day. Each person and day shows hours booked out of hours available, hours left and a thin bar. Days off and time off are shown differently from free days. Click a block to see that client's steps in order. Why: the old 10-column grid cut off names, scrolled sideways and hid what the work was.
+- **Honest status.** The proposal says how many steps are not in it because they wait on a client or an earlier step, and that it covers ready work only. Past-due steps are flagged and never reported as on time. A repair proposal says deadlines are at risk.
+- **No more 0 h blocks.** One tolerance for reported hours: under 0.0001 h is solver noise and becomes 0; real small amounts show in minutes.
+- **Deadlines on weekends** map to the working day before; deadlines after the window are not enforced in the 10-day schedule.
+- **Approval rules.** Only a current, valid proposal can be approved, once. Partial approval is labeled and asks for a new proposal. Opening a step from the schedule keeps you on the schedule.
+- **Tests.** 13 new known-answer tests (edges and approval). The browser journey is updated for the 12-month plan ($149,474) and the new schedule, including no page-level sideways scroll on a phone.
+
 ## 2026-12-04 · Claude (fix plan from `05_Claude_Code_Prompt.md`)
 
 > **Jenna and Rachel: the demo numbers changed.** Plan: $149,474 for all 12 prospects vs $125,777 first come (was $150,445 vs $135,735). Hiring: the chance of reaching last year + 20% is about 33% with the current team and 45% with a seasonal preparer (seasonal: +$828 a year on average; part-time −$11,472; full-time −$46,672). Update slides that quote the old figures.

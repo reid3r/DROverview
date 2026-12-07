@@ -381,6 +381,21 @@ export function dailyCapacity(e: Employee, date: string, reserveShare: number = 
   return round2(c.net);
 }
 
+/**
+ * Map a calendar due date onto the schedule's working days.
+ * - Inside the window: the last working day on or before the date (a Saturday deadline means Friday).
+ * - Before the first day: already overdue. It must be done on day 0 and is reported as past due, never as on time.
+ * - After the last day: not enforced here (outside this short window), so null.
+ */
+export function scheduleDue(days: string[], dueDate: string | null): { due: number | null; pastDue: boolean } {
+  if (!dueDate || days.length === 0) return { due: null, pastDue: false };
+  if (dueDate < days[0]) return { due: 0, pastDue: true };
+  if (dueDate > days[days.length - 1]) return { due: null, pastDue: false };
+  let k = 0;
+  for (let i = 0; i < days.length; i++) if (days[i] <= dueDate) k = i;
+  return { due: k, pastDue: false };
+}
+
 export function buildSchedule(ws: Workspace): BuiltSchedule {
   const days = workdaysFrom(ws.today, SCHEDULE_DAYS);
   const employees = ws.employees.filter((e) => e.active);
@@ -425,14 +440,7 @@ export function buildSchedule(ws: Workspace): BuiltSchedule {
   for (const id of include) {
     const t = byId.get(id)!;
     const remaining = t.state === "in-progress" ? Math.max(t.estimateMinutes - t.actualMinutes, 15) : t.estimateMinutes;
-    let due: number | null = null;
-    const dueDate = t.dueDate ?? ws.engagements.find((e) => e.id === t.engagementId)?.dueDate ?? null;
-    if (dueDate) {
-      const k = days.indexOf(dueDate);
-      if (k >= 0) due = k;
-      else if (dueDate < days[0]) due = 0; // already overdue: as soon as possible (reported)
-      else if (dueDate <= days[days.length - 1]) due = Math.max(0, workdaysBetween(days[0], dueDate));
-    }
+    const { due, pastDue } = scheduleDue(days, t.dueDate ?? ws.engagements.find((e) => e.id === t.engagementId)?.dueDate ?? null);
     tasks.push({
       id: t.id,
       name: `${ws.clients.find((c) => c.id === ws.engagements.find((e) => e.id === t.engagementId)?.clientId)?.name ?? ""}: ${t.name}`,
@@ -444,6 +452,7 @@ export function buildSchedule(ws: Workspace): BuiltSchedule {
       predecessors: t.dependsOn.filter((d) => include.has(d)),
       lockedAssignee: t.state === "in-progress" || t.locked ? (t.assigneeId ?? undefined) : undefined,
       currentAssignee: t.assigneeId ?? undefined,
+      pastDue,
     });
   }
   return {

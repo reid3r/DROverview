@@ -63,16 +63,25 @@ Each prospect is explained by re-solving with it flipped (all start months toget
 
 **R.** None.
 
-**O.** Minimize, in order of weight: hours carried past the horizon (1000), open step-days (10), reassignments (25), labor dollars (0.05).
+**O.** One weighted sum (not a strict lexicographic order): hours carried past the horizon (1000 per hour), open step-days (10 per step per day), reassignments (25 each), labor dollars (0.05 per $). Deadlines are hard constraints, not weights. In a repair run a late day costs 5000. The weights make carry-over dominate everything else in practice, but this is a weighted model and is described that way.
 
 **C.**
-- Daily net hours from `dailyCapacity`, the same `netHours` with the season factor and the 15% buffer.
+- Daily net hours from `dailyCapacity`, the same `netHours` with the season factor, time off and the 15% buffer (the reserve is not scheduled; it is held for urgent work).
+- Only qualified people; one accountable person per step; locked and in-progress steps keep their owner.
 - No double booking.
-- Release days, hard deadlines, locks, and precedence with a next-day rule.
+- Release days, hard deadlines, and precedence with a next-day rule (a step starts the working day after the one before it finishes; no claims about time of day). Zero-hour milestones such as an approval also wait for their predecessor and release day.
+
+**Horizon and scope.** 10 working days, tactical. It is not the 12-month plan. Only ready staff steps are scheduled; steps waiting on a client or an earlier unfinished step are listed as excluded, with their count shown on screen.
+
+**Deadlines** (`scheduleDue`). A date inside the window maps to the last working day on or before it (a Saturday deadline means Friday). A date already passed is scheduled on day 1 and reported as past due, never as on time. A date after the window is not enforced here.
+
+**Reported hours** (`cleanHours`). One tolerance: values under 0.0001 h are solver noise and become 0; everything else keeps 4 decimals, so a real 3 minute step shows as 3 min, never as 0 h. Person loads are the sum of the same cleaned numbers.
+
+**Approval.** Only a current, valid proposal can be approved, once. Unticked changes keep their owner and the run is marked partly approved, with a prompt to propose again, because the mix has not been checked by the solver.
 
 If deadlines cannot all be met, a repair run reports which steps would be late; deadlines are never moved.
 
-**Checked by** `tests/models/schedule.test.ts`: the spec fixture, infeasible cases, cycles, locks, carry-over, and a 24-step instance checked by an independent constraint checker.
+**Checked by** `tests/models/schedule.test.ts` (spec fixture, infeasible cases, cycles, locks, carry-over, a 24-step instance against an independent constraint checker) and `tests/models/scheduleEdges.test.ts` (tolerance, tiny allocations, zero-hour milestones, weekend and past-due deadlines, repair reporting, time off, invalid locks, and a brute-force cross-check). Approval rules: `tests/domain/scheduleApproval.test.ts`.
 
 ## 3. Pricing · `pricing.ts`
 

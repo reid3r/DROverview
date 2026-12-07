@@ -213,13 +213,15 @@ export async function runScheduleAction(): Promise<void> {
 }
 
 /** Apply approved assignments from the proposal. Locked and in-progress work keeps its owner. */
-export function applySchedule(taskIds: string[]) {
-  act(
+export function applySchedule(taskIds: string[]): boolean {
+  return act(
     (ws, role) => {
       if (role.kind !== "manager") throw new WorkflowError("Only a manager can approve assignments.");
       const run = ws.lastSchedule;
       if (!run) throw new WorkflowError("Propose a schedule first.");
       if (run.inputHash !== scheduleHash(ws)) throw new WorkflowError("Work changed since this proposal. Propose again before approving.");
+      if (run.status !== "optimal") throw new WorkflowError("This proposal is not a valid schedule. Fix the issues shown and propose again.");
+      if (run.appliedAt) throw new WorkflowError("This proposal was already approved. Propose again to plan the next changes.");
       const ids = new Set(taskIds);
       let changed = 0;
       let next: Workspace = {
@@ -241,7 +243,9 @@ export function applySchedule(taskIds: string[]) {
         if (t && t.assigneeId !== p.assignee)
           next = notify(next, { to: { kind: "employee", id: p.assignee }, channel: "in-app", text: `New assignment: ${t.name}`, key: `sched:${run.id}:${p.id}` });
       }
-      next = { ...next, lastSchedule: { ...run, appliedAt: stamp(ws), inputHash: "" } };
+      const proposedChanges = run.plans.filter((p) => p.assignee && ws.tasks.find((t) => t.id === p.id)?.assigneeId !== p.assignee).map((p) => p.id);
+      const partial = proposedChanges.some((id) => !ids.has(id));
+      next = { ...next, lastSchedule: { ...run, appliedAt: stamp(ws), inputHash: "", approvedIds: [...ids], partial } };
       next = { ...next, lastSchedule: { ...next.lastSchedule!, inputHash: scheduleHash(next) } };
       return audit(next, roleLabel(ws, role), "Approved schedule", `${ids.size} tasks, ${changed} reassigned. Proposal ${run.id}.`);
     },
