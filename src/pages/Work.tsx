@@ -234,7 +234,7 @@ function ScheduleView({ ws, role, onlyMe }: { ws: Workspace; role: Role; onlyMe:
         <span className="sb-task">{t?.name}</span>
         <span className="sb-meta">
           <strong>{fmtWork(p.hoursByDay[i])}</strong> · {note}
-          {p.pastDue ? " · past due" : p.lateDays > 0 ? " · late" : ""}
+          {p.pastDue ? " · past due" : p.lateDays > 0 ? " · late" : t?.dueDate && p.finishDay === i ? ` · due ${new Date(`${t.dueDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}` : ""}
         </span>
       </button>
     );

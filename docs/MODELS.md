@@ -88,7 +88,7 @@ Checked by `tests/models/whatIf.test.ts` (hand solved: +1 h adds nothing, +5 h a
 
 **Horizon and scope.** 10 working days, tactical. It is not the 12-month plan. Only ready staff steps are scheduled; steps waiting on a client or an earlier unfinished step are listed as excluded, with their count shown on screen.
 
-**Deadlines** (`scheduleDue`). A date inside the window maps to the last working day on or before it (a Saturday deadline means Friday). A date already passed is scheduled on day 1 and reported as past due, never as on time. A date after the window is not enforced here.
+**Deadlines** (`scheduleDue`). A step's own deadline wins; otherwise its engagement's target date applies. In the demo three steps have deadlines inside the window and each binds (Okafor review: 10 h of prep at 5.78 h a day ends day 2, so review is day 3, its due day). A date inside the window maps to the last working day on or before it (a Saturday deadline means Friday). A date already passed is scheduled on day 1 and reported as past due, never as on time. A date after the window is not enforced here.
 
 **Reported hours** (`cleanHours`). One tolerance: values under 0.0001 h are solver noise and become 0; everything else keeps 4 decimals, so a real 3 minute step shows as 3 min, never as 0 h. Person loads are the sum of the same cleaned numbers.
 
@@ -96,7 +96,7 @@ Checked by `tests/models/whatIf.test.ts` (hand solved: +1 h adds nothing, +5 h a
 
 If deadlines cannot all be met, a repair run reports which steps would be late; deadlines are never moved.
 
-**Checked by** `tests/models/schedule.test.ts` (spec fixture, infeasible cases, cycles, locks, carry-over, a 24-step instance against an independent constraint checker) and `tests/models/scheduleEdges.test.ts` (tolerance, tiny allocations, zero-hour milestones, weekend and past-due deadlines, repair reporting, time off, invalid locks, and a brute-force cross-check). Approval rules: `tests/domain/scheduleApproval.test.ts`.
+**Checked by** `tests/models/schedule.test.ts` (spec fixture, infeasible cases, cycles, locks, carry-over, a 24-step instance against an independent constraint checker) and `tests/models/scheduleEdges.test.ts` (tolerance, tiny allocations, zero-hour milestones, weekend and past-due deadlines, repair reporting, time off, invalid locks, and a brute-force cross-check). Approval rules: `tests/domain/scheduleApproval.test.ts`. Demo deadlines and an impossible-deadline repair: `tests/domain/scheduleDemo.test.ts`.
 
 ## 3. Pricing · `pricing.ts`
 

@@ -16,7 +16,7 @@ import type {
   IntakeAnswers,
   IntakeReview,
 } from "./types";
-import { addWorkdays, nextWorkday, addDays } from "./dates";
+import { addWorkdays, nextWorkday, addDays, workdaysFrom } from "./dates";
 import { instantiateTasks, recomputeStates } from "./workflow";
 
 export const SCHEMA_VERSION = 6;
@@ -159,6 +159,8 @@ interface SeedEng {
   submitted?: string[];
   lead?: string;
   dueInDays?: number;
+  /** Step deadlines: task key -> working day index counted from the first working day of the schedule (0 = that day). */
+  stepDue?: Record<string, number>;
   intake?: IntakeAnswers;
   review?: { recommendation: IntakeReview["recommendation"]; summary: string; byId: string; checks?: IntakeReview["checks"] };
 }
@@ -182,12 +184,12 @@ const IA = (p: Partial<IntakeAnswers>): IntakeAnswers => ({
 const SEED: SeedEng[] = [
   // Active commitments
   { id: "eng-hollis", client: { id: "cl-hollis", name: "Hollis family", kind: "individual", referral: "Existing client", notes: "" , inquiryDaysAgo: 40 }, template: "tpl-individual", stage: "active", fee: 1900, startedDaysAgo: 14, done: ["intake", "docs"], inProgress: ["prep"], lead: "emp-priya", dueInDays: 6 },
-  { id: "eng-okafor", client: { id: "cl-okafor", name: "Okafor Dental PLLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 45 }, template: "tpl-business", stage: "active", fee: 5200, startedDaysAgo: 12, done: ["intake", "books"], lead: "emp-priya", dueInDays: 9 },
+  { id: "eng-okafor", client: { id: "cl-okafor", name: "Okafor Dental PLLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 45 }, template: "tpl-business", stage: "active", fee: 5200, startedDaysAgo: 12, done: ["intake", "books"], lead: "emp-priya", dueInDays: 9, stepDue: { review: 2 } },
   { id: "eng-brennan", client: { id: "cl-brennan", name: "Brennan & Vale LLC", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 30 }, template: "tpl-strategy", stage: "active", fee: 22000, startedDaysAgo: 8, done: ["discovery"], submitted: ["financials"], lead: "emp-avery", dueInDays: 15 },
   { id: "eng-tanaka", client: { id: "cl-tanaka", name: "Mei Tanaka", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 25 }, template: "tpl-mixed", stage: "active", fee: 6800, startedDaysAgo: 9, done: ["intake"], lead: "emp-priya", dueInDays: 11 },
   { id: "eng-ruiz", client: { id: "cl-ruiz", name: "Daniel Ruiz", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 20 }, template: "tpl-individual", stage: "active", fee: 1600, startedDaysAgo: 6, done: ["intake"], lead: "emp-marcus", dueInDays: 12 },
-  { id: "eng-greenleaf", client: { id: "cl-greenleaf", name: "Greenleaf Bakery Inc.", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 50 }, template: "tpl-strategy", stage: "active", fee: 16500, startedDaysAgo: 16, done: ["discovery", "financials"], inProgress: ["analysis"], lead: "emp-priya", dueInDays: 8 },
-  { id: "eng-patel", client: { id: "cl-patel", name: "Nikhil and Asha Patel", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 22 }, template: "tpl-individual", stage: "active", fee: 2400, startedDaysAgo: 11, done: ["intake", "docs", "prep"], lead: "emp-marcus", dueInDays: 4 },
+  { id: "eng-greenleaf", client: { id: "cl-greenleaf", name: "Greenleaf Bakery Inc.", kind: "business", referral: "Existing client", notes: "", inquiryDaysAgo: 50 }, template: "tpl-strategy", stage: "active", fee: 16500, startedDaysAgo: 16, done: ["discovery", "financials"], inProgress: ["analysis"], lead: "emp-priya", dueInDays: 8, stepDue: { signoff: 3 } },
+  { id: "eng-patel", client: { id: "cl-patel", name: "Nikhil and Asha Patel", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 22 }, template: "tpl-individual", stage: "active", fee: 2400, startedDaysAgo: 11, done: ["intake", "docs", "prep"], lead: "emp-marcus", dueInDays: 4, stepDue: { signoff: 1 } },
   { id: "eng-sato", client: { id: "cl-sato", name: "Kenji Sato", kind: "individual", referral: "Existing client", notes: "", inquiryDaysAgo: 18 }, template: "tpl-quarterly", stage: "active", fee: 1200, startedDaysAgo: 3, done: [], lead: "emp-marcus", dueInDays: 7 },
   // Prospects (optional candidates)
   { id: "eng-p-lindqvist", client: { id: "cl-lindqvist", name: "Lindqvist Architects", kind: "business", referral: "Client referral", notes: "Growing practice, two partners.", inquiryDaysAgo: 12 }, template: "tpl-strategy", stage: "screening", fee: 24000, effortHours: null, intake: IA({ returnTypes: ["1120S", "1040"], incomeRange: "500k-1m", incomeSources: ["Self-employment or business income", "W-2 wages"], employees: 6, familyEmployees: false, assets: ["Primary residence", "Taxable brokerage accounts"], upcomingEvents: ["Starting or expanding a business"], currentStrategy: "Retirement plan contributions only", advisorContact: "yearly", goal: "Lower taxes as the practice grows" }), review: { recommendation: "take-on", summary: "Two-partner S corp, steady growth, has acted on past advice. Good fit for a strategy plan.", byId: "emp-priya" } },
@@ -273,6 +275,7 @@ export function seedWorkspace(todayInput: ISODate): Workspace {
     engagements.push(e);
     const ts = instantiateTasks(e, tpl, startDate ?? today);
     for (const t of ts) {
+      if (s.stepDue?.[t.key] !== undefined) t.dueDate = workdaysFrom(today, s.stepDue[t.key] + 1)[s.stepDue[t.key]];
       const mark = (state: TaskState, daysAgo: number, by: string) =>
         t.history.push({ at: `${addWorkdays(today, -daysAgo)}T${String(9 + (t.history.length % 7)).padStart(2, "0")}:15:00`, state, by });
       const started = s.startedDaysAgo ?? 0;

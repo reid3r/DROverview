@@ -233,6 +233,26 @@ function EngagementPlan() {
           </div>
         </div>
       )}
+      {run && !stale && run.status === "optimal" &&
+        built.candidates
+          .filter((c) => c.engagement.intakeReview?.status === "submitted" && c.engagement.intakeReview.recommendation === "decline" && outcomeOf(c.engagement.id)?.selected)
+          .map((c) => {
+            const d = outcomeOf(c.engagement.id)?.flipDelta;
+            return (
+              <Callout key={c.engagement.id} kind="warning">
+                <span className="row wrap" style={{ gap: 10 }}>
+                  <span style={{ flex: 1, minWidth: 240 }}>
+                    Staff recommend declining <strong>{c.clientName}</strong>. It is in the plan because it fits{d !== null && d !== undefined ? ` and adds ${money(-d)}. Without it: ${money(run.objective + d)}.` : "."} Your call.
+                  </span>
+                  {isLive && role.kind === "manager" && (
+                    <button className="btn sm" onClick={() => edit(c.engagement.id, { decision: "force-out" })}>
+                      Leave out
+                    </button>
+                  )}
+                </span>
+              </Callout>
+            );
+          })}
       {run && !stale && run.status === "infeasible" && <Callout kind="danger">{run.message}</Callout>}
 
       <MonthlyHours built={built} run={run && !stale && run.status === "optimal" ? run : null} highlight={hoverMonths} highlightName={hoverInfo?.clientName ?? null} reserve={view.plan.reserveShare} />

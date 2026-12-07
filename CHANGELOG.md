@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, who, what changed for users, and why. Link the decision in `docs/DECISIONS.md` when there is one.
 
+## 2026-12-06 · Dhiyanesh (Claude) · Reid's review: deadlines, Northgate, one demo date
+
+- **Real step deadlines in the demo.** Patel owner approval, Okafor technical review and Greenleaf owner approval now have deadlines inside the 10 day window (days 2, 3 and 4). Each one binds: the step finishes exactly on its due day. Before, every deadline fell after the window, so the schedule never tested one. Blocks show "due Thu" on the day a step with a deadline finishes.
+- **Honest deadline message.** The schedule says how many steps with a deadline meet it, or "No step has a deadline in these days". It no longer says "Every step meets its deadline" when there are none.
+- **Staff advice on the plan.** When the plan includes a prospect that staff recommend declining (Northgate), a note says so, shows what it adds ($28,656) and the value without it ($120,818), with a one click "Leave out". The owner still decides (decision #14).
+- **Tests.** 2 new demo checks: the three deadlines are met on their days, and an impossible deadline is reported 1 day late, never moved. 140 tests, journey 41 of 41.
+
 ## 2026-12-06 · Dhiyanesh (Claude) · plan comparisons and what-ifs
 
 - **Both simple rules side by side.** The Plan screen now shows the recommendation next to first come, first served and highest value per hour first, on the same hours and rules: $149,474 (12 prospects) vs $125,777 (8) vs $119,054 (6). Why: the course feedback asked us to show what the optimization adds over a simple rule.

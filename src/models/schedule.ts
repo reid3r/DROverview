@@ -358,8 +358,13 @@ export async function solveSchedule(solver: Solver, input: ScheduleInput, opts: 
     const { plans, load } = extract(input, b, r.values);
     const carried = plans.filter((p) => p.carriedHours > 0).length;
     const pastDue = plans.filter((p) => p.pastDue).length;
+    const dated = input.tasks.filter((t) => t.due !== null && t.due !== undefined && !t.pastDue).length;
     const parts = [
-      pastDue ? `${pastDue} step${pastDue > 1 ? "s were" : " was"} already past due and ${pastDue > 1 ? "are" : "is"} scheduled first.` : "Every step meets its deadline.",
+      pastDue
+        ? `${pastDue} step${pastDue > 1 ? "s were" : " was"} already past due and ${pastDue > 1 ? "are" : "is"} scheduled first.`
+        : dated
+          ? `All ${dated} step${dated > 1 ? "s" : ""} with a deadline in these days meet${dated > 1 ? "" : "s"} it.`
+          : "No step has a deadline in these days.",
       carried ? `${carried} step${carried > 1 ? "s" : ""} continue${carried > 1 ? "" : "s"} past these ${T(input)} working days.` : `All scheduled work fits in these ${T(input)} working days.`,
     ];
     return {

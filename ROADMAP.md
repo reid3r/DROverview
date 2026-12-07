@@ -32,7 +32,7 @@ Add a row in your first commit; remove it when your pull request is merged. If y
 - Connected workflow: intake review and owner approval, client portal submissions, lead review unlocks next step, reminders (simulated), audit log.
 - Screens: sign-in, Today (My work / Team), Intake, Clients, Work and schedule, Plan (Which prospects, Pricing, Hiring, Risk), Export for Excel, Performance, Settings, client portal.
 - Design: firm logo and website look, white light theme plus dark and auto, visible input boxes, phone layouts without sideways scrolling.
-- Tests: 138 unit and model checks, 41-step browser journey.
+- Tests: 140 unit and model checks, 41-step browser journey.
 - Plan compared with both simple rules on the same constraints; one-change what-ifs by re-solving (Dec 6).
 - Schedule week planner with honest status, past-due handling and approval rules (Dec 6).
 
