@@ -114,86 +114,134 @@ describe("capacity reserve (newsvendor)", () => {
     expect(solveReserve(demand, 5, 0, 40).best).toBe(30);
     expect(solveReserve(demand, 0, 5, 40).best).toBe(0);
   });
-  it("course Brilliant Color check: equal thirds, Cu=? reproduces ordering by enumeration", () => {
-    // Paint store: price 50? Use the course decision-tree EVs indirectly: just ensure invalid probs throw
-    expect(() => solveReserve([{ hours: 1, probability: 0.5 }], 1, 1, 10)).toThrow();
+  it("course Brilliant Color (Week 5): order 300 cases; expected profits $7.5K, $11.7K, $12.5K", () => {
+    // Cost $25 a case, price $100, demand 100/200/300 with equal chances. Cu = 100 - 25 = 75, Co = 25.
+    const demand = [100, 200, 300].map((hours) => ({ hours, probability: 1 / 3 }));
+    const r = solveReserve(demand, 75, 25, 300);
+    expect(r.criticalRatio).toBeCloseTo(0.75, 12);
+    expect(r.criticalRatioQ).toBe(300);
+    expect(r.best).toBe(300);
+    // Expected profit = (price - cost) x mean demand - expected mismatch cost.
+    const profit = (q: number) => 75 * r.meanDemand - expectedMismatch(q, demand, 75, 25).expectedCost;
+    expect(profit(100)).toBeCloseTo(7500, 6);
+    expect(profit(200)).toBeCloseTo(35000 / 3, 6); // $11,667, the slide's $11.7K
+    expect(profit(300)).toBeCloseTo(12500, 6);
+    // Same answer from the decision tree the slide asks for, folded back.
+    const order = (q: number): TreeNode => ({
+      kind: "chance",
+      id: `q${q}`,
+      label: "Demand",
+      children: [100, 200, 300].map((d) => ({ label: `${d}`, probability: 1 / 3, node: { kind: "terminal" as const, id: `q${q}d${d}`, label: "Profit", value: 100 * Math.min(d, q) - 25 * q } })),
+    });
+    const tree: TreeNode = { kind: "decision", id: "root", label: "Cases to stock", children: [100, 200, 300].map((q) => ({ label: `${q}`, node: order(q) })) };
+    const rolled = rollback(tree);
+    expect(rolled.get("root")!.bestChild).toBe(2);
+    expect(rolled.get("root")!.value).toBeCloseTo(12500, 6);
+    expect(rolled.get("q200")!.value).toBeCloseTo(35000 / 3, 6);
   });
 });
 
-describe("Monte Carlo simulation", () => {
+describe("Monte Carlo simulation (monthly)", () => {
+  const none = { id: "none", label: "Current team", hoursByMonth: [0, 0, 0], pool: "prep" as const, startMonth: 0, rampMonths: 0, monthlyCost: 0 };
   const base = (): SimInput => ({
-    weeks: 12,
-    trials: 400,
+    months: 3,
+    trials: 50,
     seed: 42,
-    staff: [{ id: "a", weeklyHours: 30, absenceProbability: 0.05 }, { id: "b", weeklyHours: 20, absenceProbability: 0.05 }],
-    advisoryShare: 0.4,
-    complianceHoursPerWeek: [30, 35, 40, 25],
-    advisoryInquiries: { values: [0, 1, 2], probabilities: [0.3, 0.5, 0.2] },
-    advisoryHours: { min: 6, mode: 10, max: 20 },
-    advisoryValue: { min: 1500, mode: 3000, max: 6000 },
-    complianceValuePerHour: 60,
-    acceptLimitWeeks: 3,
-    options: [
-      { id: "none", label: "No hire", weeklyHours: 0, startWeek: 0, rampWeeks: 0, weeklyCost: 0, canDoAdvisory: false },
-      { id: "pt", label: "Part-time", weeklyHours: 20, startWeek: 2, rampWeeks: 4, weeklyCost: 600, canDoAdvisory: false },
+    weeksByMonth: [4, 4, 4],
+    absenceRate: 0,
+    people: [
+      { id: "owner", pool: "owner", hoursByMonth: [50, 50, 50] },
+      { id: "prep", pool: "prep", hoursByMonth: [100, 100, 100] },
     ],
+    returning: { clients: 10, retention: 1, hoursPerClient: 5, feePerClient: 500, split: { owner: 0, prep: 1, admin: 0 }, shareByMonth: [0.5, 0.5, 0] },
+    newReturns: { perMonth: { values: [0], probabilities: [1] }, openMonths: [false, false, false], lastSeasonMonth: [-1, -1, -1] },
+    strategy: {
+      inquiries: { values: [1], probabilities: [1] },
+      goodFit: 1,
+      sign: 1,
+      firstMeetingHours: 1.5,
+      hours: { min: 10, mode: 10, max: 10 },
+      fee: { min: 1000, mode: 1000, max: 1000 },
+      split: { owner: 1, prep: 0, admin: 0 },
+      lookaheadMonths: 3,
+      willWait: 0,
+      laterStart: [-1, -1, -1],
+    },
+    lastYearRevenue: 6000,
+    growthTarget: 0.2,
+    options: [none],
   });
+  const noisy = (): SimInput => {
+    const s = base();
+    s.absenceRate = 0.05;
+    s.returning.retention = 0.9;
+    s.strategy.inquiries = { values: [0, 1, 2], probabilities: [0.3, 0.5, 0.2] };
+    s.strategy.goodFit = 2 / 3;
+    s.strategy.sign = 0.6;
+    s.strategy.hours = { min: 8, mode: 10, max: 30 };
+    s.strategy.fee = { min: 500, mode: 1000, max: 4000 };
+    return s;
+  };
   it("fixed seed is reproducible", () => {
-    const a = simulate(base());
-    const b = simulate(base());
-    expect(a.summaries[1].mean).toBe(b.summaries[1].mean);
+    const a = simulate(noisy());
+    const b = simulate(noisy());
+    expect(a.revenues).toEqual(b.revenues);
+    expect(a.summaries[0].meanRevenue).toBe(b.summaries[0].meanRevenue);
   });
-  it("zero-variance scenario equals the deterministic hand calculation", () => {
-    const s = base();
-    s.trials = 5;
-    s.staff = s.staff.map((p) => ({ ...p, absenceProbability: 0 }));
-    s.advisoryInquiries = { values: [1], probabilities: [1] };
-    s.advisoryHours = { min: 10, mode: 10, max: 10 };
-    s.advisoryValue = { min: 3000, mode: 3000, max: 3000 };
-    const r = simulate(s);
-    const det = runDeterministic(s, 0);
-    expect(r.summaries[0].mean).toBeCloseTo(det.contribution, 6);
-    expect(r.summaries[0].p10).toBeCloseTo(det.contribution, 6);
-    // Hand check, no hire: 50 h/week, 20 h advisory capacity, compliance first.
-    // Compliance 130 h over 12 weeks... cycle [30,35,40,25] x3 = 390 h total, always served (<= 50).
-    // Advisory: 1 engagement/week of 10 h; leftover hours each week >= 10 and advisory cap 20 => all 12 done.
-    expect(det.contribution).toBeCloseTo(390 * 60 + 12 * 3000);
+  it("no randomness: equals the hand calculation", () => {
+    // Returns: 10 clients x $500 = $5,000, 50 prep hours, all within capacity.
+    // Strategy: one signed client a month, 10 owner hours plus a 1.5 hour first meeting, owner has 50: all 3 done = $3,000.
+    const r = simulate(base());
+    expect(r.summaries[0].meanRevenue).toBeCloseTo(8000, 6);
+    expect(r.summaries[0].p10Revenue).toBeCloseTo(8000, 6);
+    expect(runDeterministic(base()).revenue).toBeCloseTo(8000, 6);
+    expect(r.summaries[0].meanTurnedAway).toBe(0);
+    expect(r.summaries[0].probGrowth).toBe(1); // 8,000 >= 6,000 x 1.2
   });
-  it("common random numbers: identical options produce zero difference in every trial", () => {
+  it("too little owner time turns strategy clients away", () => {
     const s = base();
-    s.options = [s.options[0], { ...s.options[0], id: "same", label: "Same" }];
+    s.strategy.inquiries = { values: [6], probabilities: [1] };
+    const r = runDeterministic(s);
+    // Owner: 50 h - 6 meetings x 1.5 h = 41 h a month. Month 0 can accept work that fits over the next 3 months.
+    expect(r.turnedAway).toBeGreaterThan(0);
+    expect(r.signed).toBe(18);
+  });
+  it("common random numbers: identical options differ by exactly zero", () => {
+    const s = noisy();
+    s.options = [none, { ...none, id: "same", label: "Same" }];
     const r = simulate(s);
     expect(r.summaries[1].meanDiffVsFirst).toBe(0);
-    expect(r.summaries[1].diffP10).toBe(0);
-    expect(r.summaries[1].diffP90).toBe(0);
+    expect(r.summaries[1].diffSE).toBe(0);
   });
-  it("excess demand, zero demand, absences and onboarding ramp behave sensibly", () => {
+  it("a seasonal hire costs only in the months it works", () => {
     const s = base();
-    s.advisoryInquiries = { values: [0], probabilities: [1] };
-    const z = simulate(s);
-    expect(z.summaries[0].meanAdvisoryAccepted).toBe(0);
-    const ex = base();
-    ex.advisoryInquiries = { values: [6], probabilities: [1] };
-    const e = simulate(ex);
-    expect(e.summaries[0].meanAdvisoryDeclined).toBeGreaterThan(0);
-    const ab = base();
-    ab.staff = ab.staff.map((p) => ({ ...p, absenceProbability: 1 }));
-    const a = simulate(ab);
-    expect(a.summaries[0].meanUtilization).toBe(0);
-    // Hiring when there is no unmet work only adds cost: 600/week from week 2 to 11 = 10 weeks = -6000 exactly.
-    const idle = base();
-    idle.advisoryInquiries = { values: [0], probabilities: [1] };
-    idle.staff = idle.staff.map((p) => ({ ...p, absenceProbability: 0 }));
-    const i = simulate(idle);
-    expect(i.summaries[1].meanDiffVsFirst).toBeCloseTo(-6000, 6);
+    s.options = [
+      none,
+      { id: "season", label: "Seasonal", hoursByMonth: [40, 0, 0], pool: "prep", startMonth: 0, rampMonths: 0, monthlyCost: 1000 },
+      { id: "year", label: "All year", hoursByMonth: [40, 40, 40], pool: "prep", startMonth: 0, rampMonths: 0, monthlyCost: 1000 },
+    ];
+    const r = simulate(s);
+    // No unmet work, so hiring only adds cost.
+    expect(r.summaries[1].meanDiffVsFirst).toBeCloseTo(-1000, 6);
+    expect(r.summaries[2].meanDiffVsFirst).toBeCloseTo(-3000, 6);
   });
-  it("converges: standard error shrinks with more trials", () => {
+  it("Monte Carlo mean matches the analytic mean: clients x retention x fee", () => {
     const s = base();
-    s.trials = 200;
-    const a = simulate(s).summaries[1].standardError;
-    s.trials = 3200;
-    const b = simulate(s).summaries[1].standardError;
-    expect(b).toBeLessThan(a * 0.5);
+    s.trials = 4000;
+    s.seed = 7;
+    s.absenceRate = 0.05;
+    s.returning = { ...s.returning, clients: 200, retention: 0.9 };
+    s.people[1].hoursByMonth = [10000, 10000, 10000];
+    s.strategy.inquiries = { values: [0], probabilities: [1] };
+    const r = simulate(s);
+    const analytic = 200 * 0.9 * 500; // $90,000
+    const se = (500 * Math.sqrt(200 * 0.9 * 0.1)) / Math.sqrt(4000); // about $34
+    expect(Math.abs(r.summaries[0].meanRevenue - analytic)).toBeLessThan(4 * se);
+  });
+  it("rejects bad inputs", () => {
+    const s = base();
+    s.strategy.inquiries = { values: [0, 1], probabilities: [0.5, 0.4] };
+    expect(() => simulate(s)).toThrow();
   });
   it("triangular sampler stays in range and rng is uniform-ish", () => {
     const r = mulberry32(7);

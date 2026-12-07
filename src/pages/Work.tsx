@@ -25,8 +25,8 @@ export function WorkPage({ route }: { route: string[] }) {
   const scope = useStore((s) => s.scope);
   const [filter, setFilter] = useState<Filter>(scope === "mine" ? "mine" : "all");
   useEffect(() => setFilter(scope === "mine" ? "mine" : "all"), [scope]);
-  const openId = route[1] && route[1] !== "schedule" ? route[1] : null;
-  const close = useCallback(() => go("work"), []);
+  const openId = tab === "schedule" ? route[2] ?? null : route[1] ?? null;
+  const close = useCallback(() => go(tab === "schedule" ? "work/schedule" : "work"), [tab]);
   const open = openId ? ws.tasks.find((t) => t.id === openId) : null;
 
   return (
@@ -157,145 +157,312 @@ function TaskList({ ws, role, filter, setFilter }: { ws: Workspace; role: Role; 
   );
 }
 
+/** Hours as people read them: minutes under an hour, "under 1 min" for genuine tiny allocations. */
+export function fmtWork(h: number): string {
+  if (!(h > 0)) return "0 h";
+  if (h < 1 / 60) return "under 1 min";
+  if (h < 1) return `${Math.round(h * 60)} min`;
+  return `${Math.round(h * 10) / 10} h`;
+}
+
+type Stage = "prep" | "review" | "owner" | "other";
+const stageOf = (skill: string | null | undefined): Stage =>
+  skill === "prep" ? "prep" : skill === "review" ? "review" : skill === "signoff" || skill === "advisory" ? "owner" : "other";
+const STAGE_LABEL: Record<Stage, string> = { prep: "Preparation", review: "Technical review", owner: "Owner step", other: "Admin and planning" };
+
 function ScheduleView({ ws, role, onlyMe }: { ws: Workspace; role: Role; onlyMe: boolean }) {
   const busy = useStore((s) => !!s.busy.schedule);
   const run = ws.lastSchedule;
   const hash = useMemo(() => scheduleHash(ws), [ws]);
   const stale = !!run && run.inputHash !== hash;
   const [skip, setSkip] = useState<Set<string>>(new Set());
-  const taskName = (id: string) => {
-    const t = ws.tasks.find((x) => x.id === id);
-    const { c } = t ? clientOf(ws, t) : { c: undefined };
-    return t ? `${c?.name}: ${t.name}` : id;
+  const narrow = typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches;
+  const [view, setView] = useState<"week" | "list">(narrow ? "list" : "week");
+  const [week, setWeek] = useState(0);
+  const me = role.kind !== "client" ? role.employeeId : null;
+  const [person, setPerson] = useState<string>(onlyMe && me ? me : "all");
+  useEffect(() => setPerson(onlyMe && me ? me : "all"), [onlyMe, me]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hideEmpty, setHideEmpty] = useState(true);
+
+  const taskOf = (id: string) => ws.tasks.find((x) => x.id === id);
+  const clientName = (id: string) => {
+    const t = taskOf(id);
+    return t ? clientOf(ws, t).c?.name ?? "" : "";
   };
   const empName = (id: string | null) => ws.employees.find((e) => e.id === id)?.name ?? "Unassigned";
-  const changes = run ? run.plans.filter((p) => ws.tasks.find((t) => t.id === p.id)?.assigneeId !== p.assignee) : [];
-  const approveIds = run ? run.plans.filter((p) => !skip.has(p.id)).map((p) => p.id) : [];
   const days = run?.days ?? [];
-  const employees = ws.employees.filter((e) => e.active && (!onlyMe || (role.kind !== "client" && e.id === role.employeeId)));
+  const weeks = Math.max(1, Math.ceil(days.length / 5));
+  const wk = Math.min(week, weeks - 1);
+  const weekDays = days.slice(wk * 5, wk * 5 + 5);
+  const weekIdx = weekDays.map((_, i) => wk * 5 + i);
+  const employees = ws.employees.filter((e) => e.active && (person === "all" || e.id === person));
+  const changes = run ? run.plans.filter((p) => p.assignee && taskOf(p.id)?.assigneeId !== p.assignee) : [];
+  const approveIds = run ? run.plans.filter((p) => !skip.has(p.id)).map((p) => p.id) : [];
+  const valid = !!run && run.status === "optimal";
+  const capOf = (empId: string, i: number) => {
+    const l = run?.load.find((x) => x.id === empId);
+    if (l?.capacityByDay) return l.capacityByDay[i] ?? 0;
+    const e = ws.employees.find((x) => x.id === empId);
+    return e ? dailyCapacity(e, days[i], ws.plan.reserveShare) : 0;
+  };
+  const usedOf = (empId: string, i: number) => run?.load.find((x) => x.id === empId)?.byDay[i] ?? 0;
+  const itemsOf = (empId: string, i: number) => (run ? run.plans.filter((p) => p.assignee === empId && p.hoursByDay[i] > 0) : []);
+  const offReason = (empId: string, d: string) => {
+    const e = ws.employees.find((x) => x.id === empId);
+    if (!e) return "Off";
+    return e.timeOff.some((t) => t.date === d) ? "Time off" : "Not a working day";
+  };
+  const lateIssues = run ? run.issues.filter((i) => i.kind === "deadline") : [];
+  const selTask = selected ? taskOf(selected) : null;
+  const chain = selTask ? ws.tasks.filter((t) => t.engagementId === selTask.engagementId && t.state !== "canceled") : [];
+
+  const Block = ({ p, i }: { p: NonNullable<typeof run>["plans"][number]; i: number }) => {
+    const t = taskOf(p.id);
+    const stage = stageOf(t?.skill);
+    const first = p.hoursByDay.findIndex((h) => h > 0);
+    const note = p.finishDay === i ? "Finishes" : i === first && first !== -1 && (p.finishDay === null || p.finishDay > i) ? "Starts" : "Continues";
+    return (
+      <button
+        type="button"
+        className={`sblock ${stage} ${p.lateDays > 0 || p.pastDue ? "late" : ""} ${selected === p.id ? "sel" : ""}`}
+        onClick={() => setSelected(selected === p.id ? null : p.id)}
+        aria-pressed={selected === p.id}
+        aria-label={`${clientName(p.id)}, ${t?.name}, ${fmtWork(p.hoursByDay[i])}, ${note.toLowerCase()}`}
+      >
+        <span className="sb-client">{clientName(p.id)}</span>
+        <span className="sb-task">{t?.name}</span>
+        <span className="sb-meta">
+          <strong>{fmtWork(p.hoursByDay[i])}</strong> · {note}
+          {p.pastDue ? " · past due" : p.lateDays > 0 ? " · late" : t?.dueDate && p.finishDay === i ? ` · due ${new Date(`${t.dueDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}` : ""}
+        </span>
+      </button>
+    );
+  };
+
+  const Bar = ({ used, cap }: { used: number; cap: number }) => (
+    <span className="ubar" aria-hidden="true">
+      <span style={{ width: `${cap > 0 ? Math.min(100, (used / cap) * 100) : 0}%` }} className={used > cap + 1e-6 ? "over" : ""} />
+    </span>
+  );
 
   return (
     <div className="stack-lg">
       <div className="card card-pad">
-        <div className="row wrap">
-          <div style={{ flex: 1, minWidth: 260 }}>
-            <h2>Next {days.length || 10} working days</h2>
+        <div className="row wrap" style={{ alignItems: "center" }}>
+          <div style={{ flex: 1, minWidth: 240 }}>
+            <h2>Schedule</h2>
+            <p className="small muted" style={{ margin: "4px 0 0" }}>
+              {days.length ? `${fmtDate(days[0], true)} to ${fmtDate(days[days.length - 1], true)} · ${days.length} working days · hours after the ${Math.round(ws.plan.reserveShare * 100)}% reserve` : "Next 10 working days"}
+            </p>
           </div>
           {role.kind === "manager" && (
-            <button className="btn primary" onClick={() => runScheduleAction()} disabled={busy}>
+            <button className="btn primary" onClick={() => { setSkip(new Set()); runScheduleAction(); }} disabled={busy}>
               {busy ? <Spinner /> : <Icon name="play" size={16} />} {run && !stale ? "Propose again" : "Propose schedule"}
             </button>
           )}
         </div>
       </div>
-      {!run && <Callout>No proposal yet. Propose a schedule to see who should do what each day.</Callout>}
-      {run && stale && <Callout kind="warning">Work changed since this proposal was made at {run.at.slice(11, 16)}. Propose again before approving.</Callout>}
+
+      {!run && <Callout>No proposal yet. Propose a schedule to see who does what each day.</Callout>}
+      {run && stale && <Callout kind="warning">Work changed since this proposal at {run.at.slice(11, 16)}. Propose again before approving.</Callout>}
       {run && !stale && (
-        <>
-          <Callout kind={run.status === "optimal" ? "accent" : "danger"}>
-            {run.message} {run.millis} ms.{run.appliedAt ? ` Approved at ${run.appliedAt.slice(11, 16)}.` : ""}
-          </Callout>
-          {run.issues.filter((i) => i.kind === "deadline").length > 0 && (
-            <div className="card card-pad stack">
-              <h2>Deadlines at risk</h2>
-              <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                {run.issues.filter((i) => i.kind === "deadline").map((i, k) => (
-                  <li key={k}>{i.message}</li>
-                ))}
-              </ul>
+        <Callout kind={valid ? (run.appliedAt ? "accent" : "accent") : "danger"}>
+          <strong>{valid ? (run.appliedAt ? (run.partial ? "Partly approved." : "Approved.") : "Proposal ready.") : run.status === "infeasible" && run.plans.length ? "Deadlines at risk." : "No valid schedule."}</strong>{" "}
+          {run.message}
+          {run.blocked.length > 0 && ` ${plural(run.blocked.length, "step")} waiting on a client or an earlier step ${run.blocked.length === 1 ? "is" : "are"} not in this proposal, so it covers ready work only.`}
+          {run.appliedAt && run.partial && " Some proposed changes were not approved, so this mix has not been checked. Propose again to check it."}
+          {run.appliedAt && !run.partial && ` Approved at ${run.appliedAt.slice(11, 16)}.`}
+        </Callout>
+      )}
+
+      {run && !stale && lateIssues.length > 0 && (
+        <div className="card card-pad stack">
+          <h2>Deadlines</h2>
+          <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+            {lateIssues.map((i, k) => <li key={k}>{i.message}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {run && !stale && run.plans.length > 0 && (
+        <div className="card">
+          <div className="sched-bar">
+            <div className="seg" role="group" aria-label="View">
+              <button type="button" className={view === "week" ? "on" : ""} aria-pressed={view === "week"} onClick={() => setView("week")}>Week</button>
+              <button type="button" className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
             </div>
-          )}
-          <div className="card" style={{ overflowX: "auto" }}>
-            <div className="sched" style={{ gridTemplateColumns: `180px repeat(${days.length}, minmax(110px, 1fr))`, minWidth: 180 + days.length * 110 }}>
-              <div className="cell head">Person</div>
-              {days.map((d) => (
-                <div key={d} className="cell head">{fmtDate(d, true)}</div>
-              ))}
-              {employees.map((e) => {
-                const load = run.load.find((l) => l.id === e.id);
+            <label className="small">
+              <span className="sr-only">Person</span>
+              <select value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Person">
+                <option value="all">Whole team</option>
+                {ws.employees.filter((e) => e.active).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              </select>
+            </label>
+            {view === "week" ? (
+              <div className="row" style={{ gap: 6, marginLeft: "auto" }}>
+                <button type="button" className="btn" onClick={() => setWeek(Math.max(0, wk - 1))} disabled={wk === 0} aria-label="Previous week">‹</button>
+                <span className="small" style={{ minWidth: 150, textAlign: "center" }}>{weekDays.length ? `${fmtDate(weekDays[0])} to ${fmtDate(weekDays[weekDays.length - 1])}` : ""}</span>
+                <button type="button" className="btn" onClick={() => setWeek(Math.min(weeks - 1, wk + 1))} disabled={wk >= weeks - 1} aria-label="Next week">›</button>
+              </div>
+            ) : (
+              <label className="small row" style={{ gap: 6, marginLeft: "auto" }}>
+                <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} /> Hide days with no work
+              </label>
+            )}
+          </div>
+          <div className="slegend small" aria-label="Legend">
+            {(["prep", "review", "owner", "other"] as Stage[]).map((st) => <span key={st}><i className={`sw ${st}`} />{STAGE_LABEL[st]}</span>)}
+          </div>
+
+          {view === "week" ? (
+            <div className="sched-scroll">
+              <div className="planner" style={{ gridTemplateColumns: `minmax(150px, 0.9fr) repeat(${weekDays.length}, minmax(150px, 1fr))` }}>
+                <div className="pcell phead">Person</div>
+                {weekDays.map((d) => <div key={d} className="pcell phead">{fmtDate(d, true)}</div>)}
+                {employees.map((e) => {
+                  const wUsed = weekIdx.reduce((s, i) => s + usedOf(e.id, i), 0);
+                  const wCap = weekIdx.reduce((s, i) => s + capOf(e.id, i), 0);
+                  return (
+                    <Fragment key={e.id}>
+                      <div className="pcell pperson">
+                        <strong>{e.name}</strong>
+                        <span className="small muted">{e.role}</span>
+                        <span className="small tnum">{fmtWork(wUsed)} of {fmtWork(wCap)} this week</span>
+                        <Bar used={wUsed} cap={wCap} />
+                      </div>
+                      {weekIdx.map((i) => {
+                        const cap = capOf(e.id, i);
+                        const used = usedOf(e.id, i);
+                        const items = itemsOf(e.id, i);
+                        if (cap <= 0 && items.length === 0) return <div key={i} className="pcell off"><span className="small muted">{offReason(e.id, days[i])}</span></div>;
+                        return (
+                          <div key={i} className="pcell">
+                            {items.map((p) => <Block key={p.id} p={p} i={i} />)}
+                            {items.length === 0 && <span className="small muted">Free</span>}
+                            <div className="pfoot small tnum">
+                              <span>{fmtWork(used)} / {fmtWork(cap)}</span>
+                              <span className="muted">{cap - used > 0.01 ? `${fmtWork(cap - used)} left` : "Full"}</span>
+                            </div>
+                            <Bar used={used} cap={cap} />
+                          </div>
+                        );
+                      })}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="agenda">
+              {days.map((d, i) => {
+                const rows = employees.flatMap((e) => itemsOf(e.id, i).map((p) => ({ e, p })));
+                if (hideEmpty && rows.length === 0) return null;
+                const used = employees.reduce((s, e) => s + usedOf(e.id, i), 0);
+                const cap = employees.reduce((s, e) => s + capOf(e.id, i), 0);
                 return (
-                  <Fragment key={e.id}>
-                    <div className="cell">
-                      <strong>{e.name}</strong>
-                      <div className="loadline">{hours(load?.total ?? 0)} of {hours(load?.capacity ?? 0)}</div>
-                    </div>
-                    {days.map((d, i) => {
-                      const items = run.plans.filter((p) => p.assignee === e.id && p.hoursByDay[i] > 0);
-                      const cap = dailyCapacity(e, d);
-                      const used = load?.byDay[i] ?? 0;
-                      return (
-                        <div key={d} className="cell">
-                          {items.map((p) => (
-                            <a key={p.id} href={`#/work/${p.id}`} className={`chip ${p.lateDays > 0 ? "late" : ""}`} title={`${taskName(p.id)}: ${hours(p.hoursByDay[i])}`} style={{ textDecoration: "none" }}>
-                              {hours(p.hoursByDay[i])} {taskName(p.id).split(": ")[0]}
-                            </a>
-                          ))}
-                          <div className="loadline">{cap > 0 ? `${hours(used)} / ${hours(cap)}` : "Off"}</div>
-                        </div>
-                      );
-                    })}
-                  </Fragment>
+                  <section key={d} className="aday">
+                    <h3 className="row" style={{ justifyContent: "space-between" }}>
+                      <span>{fmtDate(d, true)}</span>
+                      <span className="small muted tnum">{fmtWork(used)} of {fmtWork(cap)} scheduled</span>
+                    </h3>
+                    {rows.length === 0 && <p className="small muted">No work scheduled.</p>}
+                    {rows.map(({ e, p }) => (
+                      <div key={`${e.id}-${p.id}`} className="arow">
+                        <span className="small muted aperson">{e.name}</span>
+                        <Block p={p} i={i} />
+                      </div>
+                    ))}
+                  </section>
                 );
               })}
             </div>
-          </div>
-          {role.kind === "manager" && (
-            <div className="card">
-              <div className="card-pad" style={{ paddingBottom: 8 }}>
-                <h2>Assignment changes to approve</h2>
+          )}
+
+          {selTask && (
+            <div className="seqpanel">
+              <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+                <h3>{clientName(selTask.id)}: steps in order</h3>
+                <a href={`#/work/schedule/${selTask.id}`} className="small">Open step</a>
               </div>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th style={{ width: 36 }}><span className="sr-only">Approve</span></th>
-                    <th>Step</th>
-                    <th>Now</th>
-                    <th>Proposed</th>
-                    <th>Finishes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {changes.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="muted small">No changes to current assignments. Approving still records the day plan.</td>
-                    </tr>
-                  )}
-                  {changes.map((p) => {
-                    const t = ws.tasks.find((x) => x.id === p.id)!;
-                    return (
-                      <tr key={p.id}>
-                        <td>
-                          <input type="checkbox" aria-label={`Approve ${taskName(p.id)}`} checked={!skip.has(p.id)} onChange={(ev) => { const n = new Set(skip); if (ev.target.checked) n.delete(p.id); else n.add(p.id); setSkip(n); }} />
-                        </td>
-                        <td>{taskName(p.id)}</td>
-                        <td>{empName(t.assigneeId)}</td>
-                        <td><strong>{empName(p.assignee)}</strong></td>
-                        <td className="small">{p.finishDay !== null ? fmtDate(days[p.finishDay], true) : `Continues after ${fmtDate(days[days.length - 1])}`}{p.lateDays > 0 ? <span className="delta-down"> · late</span> : ""}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <div className="drawer-foot" style={{ justifyContent: "flex-end" }}>
-                <button className="btn primary" disabled={!!run.appliedAt && changes.length === 0} onClick={() => applySchedule(approveIds)}>
-                  <Icon name="check" size={16} /> Approve schedule
-                </button>
-              </div>
+              <ol className="seq">
+                {chain.map((t) => {
+                  const p = run.plans.find((x) => x.id === t.id);
+                  const b = run.blocked.find((x) => x.id === t.id);
+                  const daysOn = p ? p.hoursByDay.map((h, i) => (h > 0 ? i : -1)).filter((i) => i >= 0) : [];
+                  return (
+                    <li key={t.id} className={t.id === selTask.id ? "cur" : ""}>
+                      <span><strong>{t.name}</strong>{t.dependsOn.length > 0 && <span className="small muted"> after {t.dependsOn.map((d) => taskOf(d)?.name).filter(Boolean).join(", ")}</span>}</span>
+                      <span className="small muted">
+                        {t.state === "done" ? "Done" : p ? `${empName(p.assignee)} · ${daysOn.length ? `${fmtDate(days[daysOn[0]])}${daysOn.length > 1 ? ` to ${fmtDate(days[daysOn[daysOn.length - 1]])}` : ""}` : "no hours needed"}${p.finishDay === null ? " · continues after this window" : ""}` : b ? b.reason : t.actor === "client" ? "Client step" : TASK_STATE_LABEL[t.state]}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
             </div>
           )}
-          {run.blocked.length > 0 && (
-            <details className="card card-pad">
-              <summary style={{ cursor: "pointer" }}>{plural(run.blocked.length, "step")} not scheduled because they are not ready</summary>
-              <ul className="small" style={{ marginTop: 8, paddingLeft: 18 }}>
-                {run.blocked.map((b) => (
-                  <li key={b.id}>
-                    {taskName(b.id)}: <span className="muted">{b.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
+        </div>
+      )}
+
+      {run && !stale && role.kind === "manager" && (
+        <div className="card">
+          <div className="card-pad" style={{ paddingBottom: 8 }}>
+            <h2>Assignment changes to approve</h2>
+          </div>
+          <table className="table">
+            <thead>
+              <tr>
+                <th style={{ width: 36 }}><span className="sr-only">Approve</span></th>
+                <th>Step</th>
+                <th>Now</th>
+                <th>Proposed</th>
+                <th>Finishes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {changes.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="muted small">No changes to current owners. Approving records the day plan.</td>
+                </tr>
+              )}
+              {changes.map((p) => {
+                const t = taskOf(p.id)!;
+                return (
+                  <tr key={p.id}>
+                    <td>
+                      <input type="checkbox" aria-label={`Approve ${clientName(p.id)}: ${t.name}`} checked={!skip.has(p.id)} disabled={!valid || !!run.appliedAt} onChange={(ev) => { const n = new Set(skip); if (ev.target.checked) n.delete(p.id); else n.add(p.id); setSkip(n); }} />
+                    </td>
+                    <td>{clientName(p.id)}: {t.name}</td>
+                    <td>{empName(t.assigneeId)}</td>
+                    <td><strong>{empName(p.assignee)}</strong></td>
+                    <td className="small">{p.finishDay !== null ? fmtDate(days[p.finishDay], true) : `Continues after ${fmtDate(days[days.length - 1])}`}{p.lateDays > 0 || p.pastDue ? <span className="delta-down"> · late</span> : ""}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="drawer-foot" style={{ justifyContent: "flex-end", gap: 12 }}>
+            {!valid && <span className="small muted">Only a valid proposal can be approved.</span>}
+            {valid && skip.size > 0 && !run.appliedAt && <span className="small muted">Unticked changes keep their current owner. Propose again after approving to check the mix.</span>}
+            <button className="btn primary" disabled={!valid || !!run.appliedAt} onClick={() => applySchedule(approveIds)}>
+              <Icon name="check" size={16} /> {run.appliedAt ? "Approved" : "Approve schedule"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {run && !stale && run.blocked.length > 0 && (
+        <details className="card card-pad">
+          <summary style={{ cursor: "pointer" }}>{plural(run.blocked.length, "step")} not in this proposal because {run.blocked.length === 1 ? "it is" : "they are"} not ready yet</summary>
+          <ul className="small" style={{ marginTop: 8, paddingLeft: 18 }}>
+            {run.blocked.map((b) => (
+              <li key={b.id}>
+                {clientName(b.id)}: {taskOf(b.id)?.name} <span className="muted">· {b.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

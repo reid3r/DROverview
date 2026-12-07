@@ -52,6 +52,8 @@ export interface ScheduleTask {
   predecessors?: string[];
   lockedAssignee?: string;
   currentAssignee?: string;
+  /** The task's own due date is already in the past; it is scheduled as early as possible and reported late. */
+  pastDue?: boolean;
 }
 
 export interface ScheduleInput {
@@ -67,6 +69,8 @@ export interface ScheduleWeights {
   reassignment: number;
   costPerDollar: number;
   latePerDay: number;
+  /** Tiny tie-break: per hour, per day index. Prefers doing work earlier, which avoids slivers of a few minutes. */
+  earlyPerHourDay: number;
 }
 
 export const DEFAULT_WEIGHTS: ScheduleWeights = {
@@ -75,6 +79,7 @@ export const DEFAULT_WEIGHTS: ScheduleWeights = {
   reassignment: 25,
   costPerDollar: 0.05,
   latePerDay: 5000,
+  earlyPerHourDay: 0.01,
 };
 
 export interface TaskPlan {
@@ -85,6 +90,8 @@ export interface TaskPlan {
   carriedHours: number;
   lateDays: number; // only in repair mode
   reassigned: boolean;
+  /** Was already past its due date before this schedule. */
+  pastDue: boolean;
 }
 
 export interface ScheduleIssue {
@@ -97,13 +104,19 @@ export interface ScheduleResult {
   status: SolveStatus | "invalid" | "empty" | "repaired";
   message: string;
   plans: TaskPlan[];
-  loadByEmployee: { id: string; byDay: number[]; total: number; capacity: number }[];
+  loadByEmployee: { id: string; byDay: number[]; total: number; capacity: number; capacityByDay: number[] }[];
   issues: ScheduleIssue[];
   objective: number;
   millis: number;
 }
 
 const EPS = 1e-6;
+/**
+ * One tolerance for reported hours: anything under this (0.36 seconds) is solver noise and becomes 0.
+ * Reported hours keep 4 decimals so genuine small allocations (a few minutes) are never shown as 0.
+ */
+export const HOUR_TOLERANCE = 1e-4;
+export const cleanHours = (x: number) => (Math.abs(x) < HOUR_TOLERANCE ? 0 : Math.round(x * 1e4) / 1e4);
 
 /** Returns task ids in a cycle, or null. */
 export function findCycle(tasks: ScheduleTask[]): string[] | null {
@@ -151,6 +164,7 @@ export function validateSchedule(input: ScheduleInput): ScheduleIssue[] {
       // Deadlines outside the horizon are simply not enforced here; negative ones are already late.
       if (t.due < 0) issues.push({ kind: "deadline", taskIds: [t.id], message: `${t.name} is already past due.` });
     }
+    if (t.pastDue) issues.push({ kind: "deadline", taskIds: [t.id], message: `${t.name} is already past due. It is scheduled as early as possible.` });
   }
   for (const e of input.employees) {
     if (e.capacityByDay.length !== T) issues.push({ kind: "invalid", taskIds: [], message: `${e.name}: availability must cover every day.` });
@@ -209,7 +223,7 @@ function build(input: ScheduleInput, repair: boolean): Built {
         workByTaskDay.set(`${j}|${t}`, [...(workByTaskDay.get(`${j}|${t}`) ?? []), { v: hn, c: 1 }]);
         const key = `${e.id}|${t}`;
         capTerms.set(key, [...(capTerms.get(key) ?? []), { v: hn, c: 1 }]);
-        obj.push({ v: hn, c: W.costPerDollar * e.costPerHour });
+        obj.push({ v: hn, c: W.costPerDollar * e.costPerHour + W.earlyPerHourDay * t });
       }
     }
     cons.push({ name: `one${j}`, terms: assign, sense: "=", rhs: 1 });
@@ -295,11 +309,11 @@ function extract(input: ScheduleInput, b: Built, values: Record<string, number>)
     const hoursByDay = new Array(T).fill(0);
     for (let t = 0; t < T; t++)
       for (const e of input.employees) hoursByDay[t] += values[b.h.get(`${task.id}|${e.id}|${t}`) ?? ""] ?? 0;
-    const rounded = hoursByDay.map((x) => Math.round(x * 100) / 100);
+    const rounded = hoursByDay.map(cleanHours);
     let finishDay: number | null = null;
     for (let t = 0; t < T; t++) if ((values[b.c.get(`${task.id}|${t}`) ?? ""] ?? 0) > 0.5) { finishDay = t; break; }
     const worked = rounded.reduce((s, x) => s + x, 0);
-    const carried = Math.max(0, Math.round((task.hours - worked) * 100) / 100);
+    const carried = Math.max(0, cleanHours(task.hours - worked));
     let lateDays = 0;
     if (task.due !== null && task.due !== undefined && task.due >= 0 && task.due < T) {
       lateDays = finishDay === null ? T - task.due : Math.max(0, finishDay - task.due);
@@ -312,6 +326,7 @@ function extract(input: ScheduleInput, b: Built, values: Record<string, number>)
       carriedHours: carried,
       lateDays,
       reassigned: !!task.currentAssignee && assignee !== null && assignee !== task.currentAssignee,
+      pastDue: !!task.pastDue,
     };
   });
   const load = input.employees.map((e) => {
@@ -320,11 +335,13 @@ function extract(input: ScheduleInput, b: Built, values: Record<string, number>)
       const task = input.tasks.find((t) => t.id === p.id)!;
       for (let t = 0; t < T; t++) byDay[t] += values[b.h.get(`${task.id}|${e.id}|${t}`) ?? ""] ?? 0;
     }
-    const r = byDay.map((x) => Math.round(x * 100) / 100);
-    return { id: e.id, byDay: r, total: Math.round(r.reduce((s, x) => s + x, 0) * 100) / 100, capacity: e.capacityByDay.reduce((s, x) => s + x, 0) };
+    const r = byDay.map(cleanHours);
+    return { id: e.id, byDay: r, total: cleanHours(r.reduce((s, x) => s + x, 0)), capacity: cleanHours(e.capacityByDay.reduce((s, x) => s + x, 0)), capacityByDay: e.capacityByDay.slice() };
   });
   return { plans, load };
 }
+
+const T = (input: ScheduleInput) => input.days.length;
 
 export async function solveSchedule(solver: Solver, input: ScheduleInput, opts: { timeLimitSeconds?: number } = {}): Promise<ScheduleResult> {
   const t0 = performance.now();
@@ -340,11 +357,19 @@ export async function solveSchedule(solver: Solver, input: ScheduleInput, opts: 
   if (r.status === "optimal") {
     const { plans, load } = extract(input, b, r.values);
     const carried = plans.filter((p) => p.carriedHours > 0).length;
+    const pastDue = plans.filter((p) => p.pastDue).length;
+    const dated = input.tasks.filter((t) => t.due !== null && t.due !== undefined && !t.pastDue).length;
+    const parts = [
+      pastDue
+        ? `${pastDue} step${pastDue > 1 ? "s were" : " was"} already past due and ${pastDue > 1 ? "are" : "is"} scheduled first.`
+        : dated
+          ? `All ${dated} step${dated > 1 ? "s" : ""} with a deadline in these days meet${dated > 1 ? "" : "s"} it.`
+          : "No step has a deadline in these days.",
+      carried ? `${carried} step${carried > 1 ? "s" : ""} continue${carried > 1 ? "" : "s"} past these ${T(input)} working days.` : `All scheduled work fits in these ${T(input)} working days.`,
+    ];
     return {
       status: "optimal",
-      message: carried
-        ? `All deadlines met. ${carried} task${carried > 1 ? "s" : ""} continue past this horizon.`
-        : "All tasks fit with every deadline met.",
+      message: parts.join(" "),
       plans,
       loadByEmployee: load,
       issues,

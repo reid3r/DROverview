@@ -222,12 +222,15 @@ export interface Assumption {
 }
 
 export interface PlanSettings {
-  horizonWeeks: number;
+  /** Rolling planning horizon in calendar months (the first one partial). */
+  horizonMonths: number;
   /** Share of productive hours held back for urgent work and advisory reserve. */
   reserveShare: number;
   capacityMode: "qualified" | "pooled";
   chargeLabor: boolean;
   baseline: "first-come" | "highest-value-per-hour" | "none";
+  /** Cost of one extra hour of capacity (overtime, contractor or hire), entered by the owner. Unset means the illustrative default. */
+  extraHourCost?: number;
 }
 
 export interface ScreeningSettings {
@@ -275,6 +278,8 @@ export interface PlanRun {
     extraHours: { resourceId: string; hours: number }[] | null;
     value: number;
     hours: number;
+    /** Chosen start month label for strategy work (null when timing is fixed). */
+    start: string | null;
   }[];
   usage: { id: string; name: string; capacity: number; used: number; committedUse: number; slack: number; binding: boolean }[];
   alternative: string[] | null;
@@ -291,12 +296,17 @@ export interface ScheduleRun {
   status: string;
   message: string;
   days: ISODate[];
-  plans: { id: string; assignee: string | null; hoursByDay: number[]; finishDay: number | null; carriedHours: number; lateDays: number; reassigned: boolean }[];
-  load: { id: string; byDay: number[]; total: number; capacity: number }[];
+  plans: { id: string; assignee: string | null; hoursByDay: number[]; finishDay: number | null; carriedHours: number; lateDays: number; reassigned: boolean; pastDue?: boolean }[];
+  /** capacityByDay: the exact daily hours the model used (net of time off and the reserve). */
+  load: { id: string; byDay: number[]; total: number; capacity: number; capacityByDay?: number[] }[];
   issues: { kind: string; taskIds: string[]; message: string }[];
   blocked: { id: string; reason: string }[];
   millis: number;
   appliedAt: string | null;
+  /** Steps whose proposed assignment the owner approved. Set on approval. */
+  approvedIds?: string[];
+  /** True when only some proposed changes were approved: the mix has not been re-checked by the solver. */
+  partial?: boolean;
 }
 
 export interface Workspace {

@@ -7,6 +7,13 @@ import { createRequire } from "node:module";
 import { execSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 
+/** Screenshots for the presentation: hide passing toasts so they do not cover content. */
+async function shot(page, path, opts = {}) {
+  const tag = await page.addStyleTag({ content: ".toasts{display:none !important}" });
+  await page.screenshot({ path, fullPage: true, ...opts });
+  await tag.evaluate((n) => n.remove());
+}
+
 const require = createRequire(import.meta.url);
 let playwright;
 try {
@@ -32,7 +39,8 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 } })
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+// External fonts cannot load in an offline sandbox; that is not an app error.
+page.on("console", (m) => m.type() === "error" && !/net::ERR_(TUNNEL_CONNECTION_FAILED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED)/.test(m.text()) && errors.push(m.text()));
 
 /** Sign out of whatever account is active, then sign in as the named account. */
 async function role(label) {
@@ -77,10 +85,39 @@ try {
   await page.getByText(/^Fees after direct costs, /).waitFor({ timeout: 20000 });
   const planMs = Date.now() - t0;
   check("Plan runs in the browser", true, `${planMs} ms including worker start`);
-  check("Plan objective matches the validated domain result", await page.getByText("$150,445").first().isVisible());
+  check("Plan objective matches the validated domain result", await page.getByText("$149,474").first().isVisible());
   check("Baseline comparison shown", await page.getByText("vs first come, first served").isVisible());
-  check("Limiting resource explained", await page.getByText(/^Limited by their time · /).isVisible());
-  await page.screenshot({ path: `${SHOTS}/01-plan.png`, fullPage: true });
+  check("Limiting resource explained", (await page.getByText(/Fully booked: /).count()) > 0);
+  await page.locator(".whatif tbody tr", { hasText: "Fees after costs 20% higher" }).waitFor({ timeout: 30000 });
+  const ruleRow = (t) => page.locator(".whatif tr", { hasText: t }).first().innerText();
+  const bar = (t) => page.locator(".hbar", { hasText: t }).first().innerText();
+  check("Bar chart: recommended vs both simple rules", (await bar("Recommended")).includes("$149,474") && (await bar("First come, first served")).includes("$125,777") && (await bar("Highest value per hour first")).includes("$119,054"));
+  await page.locator(".wi-details summary").first().click();
+  check("Comparison table still available", (await ruleRow("First come, first served")).includes("$125,777"));
+  await page.locator(".comb-stats").waitFor({ timeout: 30000 });
+  const comb = await page.locator(".comb-stats").innerText();
+  check("Combinations: possible, fitting and solver steps shown", /77,760\s+possible combinations/.test(comb) && /fit the team's hours/.test(comb) && /solver steps? to prove the best/.test(comb));
+  check("Combinations: checked one by one agrees with the solver", (await page.getByText(/Checking all 77,760 one by one gives the same answer/).count()) === 1);
+  await page.locator(".hours-chart").waitFor({ timeout: 30000 });
+  const hrsRow = (t) => page.locator(".whatif tr", { hasText: t }).first().innerText();
+  check("Extra hours chart for Marcus with illustrative cost", (await hrsRow("+20 h")).includes("$1,274") && (await hrsRow("+20 h")).includes("$1,500") && (await page.locator(".wi-controls .tag").innerText()) === "Illustrative");
+  await page.getByRole("button", { name: "Cost of an extra hour" }).click();
+  await page.getByLabel("Cost of an extra hour").fill("50");
+  await page.getByLabel("Cost of an extra hour").press("Enter");
+  await page.waitForTimeout(300);
+  check("Entering the real hourly cost recalculates cost, net and marks it firm input", (await hrsRow("+20 h")).includes("$1,000") && (await hrsRow("+20 h")).includes("+$274") && (await page.locator(".wi-controls .tag").innerText()) === "Firm input");
+  await page.locator(".wi-controls select").selectOption("emp-priya");
+  await page.locator(".whatif tr", { hasText: "Extra hours for Priya" }).waitFor({ timeout: 30000 });
+  check("Extra hours chart switches person and re-solves", (await hrsRow("+80 h")).length > 0);
+  check("What-if: 5 more hours for Priya re-solved", (await ruleRow("Priya +5 h")).includes("+$1,274"));
+  check("What-if: fewer hours reported as not fitting", (await page.getByText("Committed work no longer fits.").count()) > 0);
+  await shot(page, `${SHOTS}/01-plan.png`);
+  await page.locator(".whatif").scrollIntoViewIfNeeded();
+  {
+    const tag = await page.addStyleTag({ content: ".toasts{display:none !important} .topbar{position:static !important}" });
+    await page.locator(".whatif").screenshot({ path: `${SHOTS}/01b-plan-whatif.png` });
+    await tag.evaluate((n) => n.remove());
+  }
 
   // 2. Edit an input and see the result go stale
   await page.getByRole("button", { name: /Fee for Grace Wu/ }).click();
@@ -167,7 +204,7 @@ try {
   check("Staff navigation hides Plan", (await page.locator(".sidebar a[href='#/plan']").count()) === 0);
 
   // 7b. Staff review an intake questionnaire and recommend
-  await page.goto(`${BASE}#/intake/eng-p-harbor`);
+  await page.goto(`${BASE}#/intake/eng-p-boone`); // Harbor moved to a proposal when the 12-month plan was applied
   await page.getByLabel("Summary for the owner").fill("First-year S corp, organized, good fit.");
   await page.getByRole("button", { name: "Send to owner" }).click();
   await page.getByText("Sent to the owner for approval.").waitFor();
@@ -176,7 +213,7 @@ try {
   // 8. Owner approves it, then proposes and approves a schedule
   await role("Avery Morgan (owner)");
   await page.goto(`${BASE}#/today`);
-  await page.getByText("Approve intake: Harbor Yoga Studio").click();
+  await page.getByText("Approve intake: Boone Hardware").click();
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await page.getByText("Approved.").waitFor();
   check("Owner approves the intake recommendation", true);
@@ -184,9 +221,23 @@ try {
   await page.goto(`${BASE}#/work/schedule`);
   t0 = Date.now();
   await page.getByRole("button", { name: /Propose schedule/ }).click();
-  await page.locator(".sched").waitFor({ timeout: 30000 });
+  await page.locator(".planner").waitFor({ timeout: 30000 });
   check("Schedule proposed", true, `${Date.now() - t0} ms`);
-  await page.screenshot({ path: `${SHOTS}/05-schedule.png`, fullPage: true });
+  await shot(page, `${SHOTS}/05-schedule.png`);
+  const blockTexts = await page.locator(".planner .sblock .sb-meta strong").allTextContents();
+  check("Schedule shows assignments with real hours (no 0 h blocks)", blockTexts.length > 0 && blockTexts.every((x) => x.trim() !== "0 h"), `${blockTexts.length} blocks`);
+  const names = await page.locator(".planner .sblock .sb-client").allTextContents();
+  check("Schedule blocks show full client names", names.every((n) => n.trim().length > 0 && !n.includes("…")));
+  check("Schedule says which steps are not in the proposal", (await page.getByText(/not in this proposal/).count()) > 0);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await page.locator(".agenda").waitFor();
+  check("Schedule list view renders", (await page.locator(".agenda .sblock").count()) > 0);
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const schedOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check("Phone width: no page-level horizontal scroll on the schedule", schedOverflow <= 1, `${schedOverflow}px`);
+  await page.screenshot({ path: `${SHOTS}/05b-schedule-phone.png`, fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 950 });
   await page.getByRole("button", { name: "Approve schedule" }).click();
   await page.getByText(/Approved \d+ assignments/).waitFor();
   check("Schedule approved", true);
@@ -209,8 +260,8 @@ try {
     await page.waitForTimeout(250);
   }
   await page.goto(`${BASE}#/plan/hiring`);
-  await page.getByRole("button", { name: "Compare options" }).click();
-  await page.getByText("Typical result").waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: /Run the year [\d,]+ times/ }).click();
+  await page.getByText(/Typical year /).first().waitFor({ timeout: 30000 });
   check("Hiring simulation runs", true);
   check("No page errors during the journey", errors.length === 0, errors.slice(0, 3).join(" | "));
 } catch (e) {

@@ -13,6 +13,10 @@ How DROverview looks, reads and behaves. Code source of truth: `src/ui/styles.cs
 
 ## 2. Tokens
 
+**Ledger theme (Dec 2026, decision 25) overrides the table below** at the end of `src/ui/styles.css`: background #f6f4ee (warm paper), surface #fffefa, text #18212e (ink), secondary #444c5a, accent #1f3d63 (navy), green #2f6b4f only for "recommended", amber #8a5800 and red #a3322a only for warnings. Fonts IBM Plex Sans (UI) and Source Serif 4 (headings and the one-sentence answer, `.answer`). Corners 3 to 6 px, no shadows on cards. Charts: committed work gray, new work green, capacity as a black tick, tax season shaded. Decision trees: chosen path in ink, pruned branches thin with a double slash.
+
+Previous tokens (kept for reference):
+
 | Token | Light | Use |
 | --- | --- | --- |
 | `--bg`, `--surface` | #ffffff | Page and cards (white, like the firm website) |

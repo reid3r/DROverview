@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ASSUMPTIONS as A, SOURCE_LABEL } from "../domain/assumptions";
 import { act, useStore } from "../app/store";
 import { fullCost, priceFloor, suggestFee } from "../models/pricing";
 import { remainingHoursBySkill } from "../domain/planInputs";
@@ -17,9 +18,9 @@ export function PricingView() {
   const options = ws.engagements.filter((e) => ["prospect", "screening", "proposal"].includes(e.stage));
   const [id, setId] = useState(options[0]?.id ?? "");
   const [savings, setSavings] = useState<Record<string, number>>({});
-  const [share, setShare] = useState(0.25);
-  const [overhead, setOverhead] = useState(40);
-  const [margin, setMargin] = useState(0.3);
+  const [share, setShare] = useState(A.savingsShare.value);
+  const [overhead, setOverhead] = useState(A.overheadPerHour.value);
+  const [margin, setMargin] = useState(A.targetMargin.value);
   const e = ws.engagements.find((x) => x.id === id);
   const bySkill = useMemo(() => (e ? remainingHoursBySkill(ws, e) : {}), [ws, e]);
   if (!e) return <div className="card card-pad muted">No prospects to price.</div>;
@@ -108,7 +109,9 @@ export function PricingView() {
               </tr>
             ))}
             <tr>
-              <td>Overhead</td>
+              <td>
+                Overhead <span className="small muted">· {SOURCE_LABEL[A.overheadPerHour.source]}</span>
+              </td>
               <td className="num">
                 <EditableNumber label="Overhead per hour" value={overhead} format={(v) => `${money(v)}/h`} onCommit={(v) => v !== null && setOverhead(v)} />
               </td>

@@ -45,11 +45,21 @@ export interface SolveResult {
   /** Activity (left-hand side value) of each constraint. */
   rowActivity: Record<string, number>;
   millis: number;
+  /** Branch-and-bound nodes HiGHS explored, read from its own log (only when asked with countNodes). */
+  nodes?: number;
 }
 
 export interface SolveOptions {
   timeLimitSeconds?: number;
   mipRelGap?: number;
+  /** Turn on the solver log for this solve and read the node count from it. */
+  countNodes?: boolean;
+}
+
+/** Collects HiGHS log lines. Pass its `print` to the HiGHS loader and the sink to solverFromHighs. */
+export function createLogSink() {
+  const lines: string[] = [];
+  return { lines, print: (t: string) => void lines.push(t) };
 }
 
 /** Anything that can solve a Model. Implemented with HiGHS (Node for tests, Web Worker in the browser). */
@@ -179,18 +189,26 @@ export function parseHighs(model: Model, r: HighsLikeResult, millis: number): So
 }
 
 /** Build a Solver from a loaded HiGHS instance (works in Node and in a Worker). */
-export function solverFromHighs(highs: { solve(lp: string, opts?: Record<string, unknown>): HighsLikeResult }): Solver {
+export function solverFromHighs(highs: { solve(lp: string, opts?: Record<string, unknown>): HighsLikeResult }, log?: { lines: string[] }): Solver {
   return {
     async solve(model, options) {
       const lp = toLP(model);
       const t0 = performance.now();
-      const opts: Record<string, unknown> = { output_flag: false };
+      const counting = !!(options?.countNodes && log);
+      if (counting) log!.lines.length = 0;
+      const opts: Record<string, unknown> = { output_flag: counting };
       if (options?.timeLimitSeconds) opts.time_limit = options.timeLimitSeconds;
       // Exact by default: these models are small, and a reported "optimal" should mean optimal.
       opts.mip_rel_gap = options?.mipRelGap ?? 0;
       try {
         const r = highs.solve(lp, opts);
-        return parseHighs(model, r, performance.now() - t0);
+        const out = parseHighs(model, r, performance.now() - t0);
+        if (counting) {
+          const m = log!.lines.map((l) => /^\s*Nodes\s+(\d+)\s*$/.exec(l)).filter(Boolean).pop();
+          if (m) out.nodes = Number(m[1]);
+          log!.lines.length = 0;
+        }
+        return out;
       } catch (e) {
         return { status: "error", rawStatus: String(e), objective: NaN, values: {}, rowActivity: {}, millis: performance.now() - t0 };
       }
