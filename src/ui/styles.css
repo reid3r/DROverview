@@ -2107,3 +2107,180 @@ td.num {
 .whatif td:last-child {
   min-width: 200px;
 }
+
+.wi-h {
+  font-size: 15.5px;
+  margin-bottom: 2px;
+}
+.wi-details {
+  margin-top: var(--s3);
+}
+.wi-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.wi-controls {
+  gap: var(--s5);
+  margin: var(--s3) 0;
+}
+/* horizontal bars */
+.hbars {
+  display: grid;
+  gap: 10px;
+  margin-top: var(--s4);
+}
+.hbar {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr) minmax(120px, auto);
+  align-items: center;
+  gap: var(--s3);
+  font-size: 13.5px;
+}
+.hbar-track {
+  height: 22px;
+  display: flex;
+  align-items: center;
+}
+.hbar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--border-strong);
+}
+.hbar-fill.rec {
+  background: var(--accent);
+}
+.hbar-value {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.hbar-diff {
+  font-weight: 400;
+  color: var(--danger);
+}
+@media (max-width: 640px) {
+  .hbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .hbar-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}
+/* combinations */
+.comb-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4);
+  margin: var(--s3) 0 var(--s4);
+}
+.comb-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.comb-stats strong {
+  font-size: 22px;
+  font-weight: 600;
+}
+.comb-stats span {
+  font-size: 13px;
+  color: var(--text-3);
+}
+.comb-stats div:last-child strong {
+  color: var(--accent-text);
+}
+.comb-hist,
+.hours-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.comb-hist rect {
+  fill: var(--border-strong);
+}
+.comb-hist rect.rec {
+  fill: var(--accent);
+}
+.comb-hist .axis,
+.hours-chart .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.comb-hist .mark {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.comb-hist .mark-label,
+.comb-hist .tick,
+.hours-chart .tick {
+  fill: var(--text-3);
+  font-size: 11.5px;
+}
+.comb-hist .rec-mark {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.comb-hist .rec-dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.comb-hist .rec-label {
+  fill: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .comb-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* extra hours chart */
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  color: var(--text-2);
+  margin: var(--s2) 0;
+}
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lg-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lg-dash {
+  width: 18px;
+  border-top: 2px dashed var(--accent);
+}
+.lg-cost {
+  width: 18px;
+  border-top: 2px solid var(--warning);
+}
+.hours-chart .gain {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.hours-chart .cost {
+  stroke: var(--warning);
+  stroke-width: 2;
+}
+.hours-chart .pt {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.best-row td {
+  background: var(--accent-soft);
+}

@@ -171,6 +171,7 @@ export function editPlanSettings(patch: Partial<PlanSettings>) {
     if (patch.horizonMonths !== undefined && (!Number.isInteger(patch.horizonMonths) || patch.horizonMonths < 3 || patch.horizonMonths > 18))
       throw new WorkflowError("Planning period must be 3 to 18 months.");
     if (patch.reserveShare !== undefined && (!(patch.reserveShare >= 0) || patch.reserveShare >= 1)) throw new WorkflowError("Reserve must be between 0% and 99%.");
+    if (patch.extraHourCost !== undefined && !(patch.extraHourCost >= 0 && patch.extraHourCost <= 2000)) throw new WorkflowError("Cost of an extra hour must be between $0 and $2,000.");
     if (ws.activeScenarioId === "live") return { ...ws, plan: { ...ws.plan, ...patch } };
     return { ...ws, scenarios: ws.scenarios.map((s) => (s.id === ws.activeScenarioId ? { ...s, overrides: { ...s.overrides, plan: { ...s.overrides.plan, ...patch } } } : s)) };
   });

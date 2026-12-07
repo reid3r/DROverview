@@ -1,6 +1,7 @@
 import type { SelectionInput, SelectionResult, BaselinePolicy } from "../models/selection";
 import type { ScheduleInput, ScheduleResult } from "../models/schedule";
 import type { Adjustment, WhatIfReport } from "../models/whatIf";
+import type { Enumeration } from "../models/enumerate";
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void };
 let worker: Worker | null = null;
@@ -52,4 +53,9 @@ export function runSchedule(input: ScheduleInput) {
 /** Re-solve the plan under each change. Never changes any data. */
 export function runWhatIf(input: SelectionInput, adjustments: Adjustment[]) {
   return call<WhatIfReport>({ kind: "whatIf", input, adjustments });
+}
+
+/** Count and check every combination, and how many solver steps the real search needed. */
+export function runExplore(input: SelectionInput) {
+  return call<{ stats: { nodes: number | null; millis: number; objective: number; status: string }; all: Enumeration }>({ kind: "explore", input });
 }

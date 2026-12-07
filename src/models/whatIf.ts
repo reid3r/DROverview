@@ -168,3 +168,13 @@ export function bottleneckPeople(usage: UsageLike[], max = 2): string[] {
   for (const u of usage) if (isTight(u)) count.set(personOf(u.id), (count.get(personOf(u.id)) ?? 0) + 1);
   return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max).map(([p]) => p);
 }
+
+/**
+ * Money side of extra hours, at an incremental hourly cost the owner enters (overtime, a contractor
+ * or a hire), not the person's loaded cost. Break-even is the most an extra hour can cost before it
+ * stops paying for itself at that amount of hours.
+ */
+export function extraHoursEconomics(gain: number, hours: number, hourlyCost: number): { cost: number; net: number; breakEven: number | null } {
+  const cost = Math.round(hours * hourlyCost * 100) / 100;
+  return { cost, net: Math.round((gain - cost) * 100) / 100, breakEven: hours > 0 ? Math.round((gain / hours) * 100) / 100 : null };
+}

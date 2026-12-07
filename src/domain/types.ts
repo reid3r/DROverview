@@ -229,6 +229,8 @@ export interface PlanSettings {
   capacityMode: "qualified" | "pooled";
   chargeLabor: boolean;
   baseline: "first-come" | "highest-value-per-hour" | "none";
+  /** Cost of one extra hour of capacity (overtime, contractor or hire), entered by the owner. Unset means the illustrative default. */
+  extraHourCost?: number;
 }
 
 export interface ScreeningSettings {

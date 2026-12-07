@@ -72,6 +72,10 @@ Demo results: Marcus +1/+5/+10 h add $0, +40 h adds $2,468 (cost $1,800). Priya 
 
 Checked by `tests/models/whatIf.test.ts` (hand solved: +1 h adds nothing, +5 h adds the second job; value per hour picks the worse job; every row equals the brute-force oracle; inputs are not changed) and `tests/domain/whatIfDemo.test.ts` (the recommendation is at least as good as both rules; gains never fall as hours grow).
 
+**Every combination** (`enumerate.ts`, Plan screen "How the plan was found"). A combination takes, for each offer group, nothing or one option (start-month variants share a group); ineligible and left-out prospects are skipped and owner-required ones are always in. Hours fit when, for every set of linked skills, demand is at most the hours of the people qualified for at least one of them (Hall's condition, exact for this transportation structure). Demo: 77,760 possible, 38,468 fit, one best plan at $149,474, equal to the solver. The solver's effort is HiGHS's branch-and-bound node count (1 in the demo: cuts and bounds prove the optimum at the root). Checked by `tests/models/enumerate.test.ts` (hand cases, 80 random instances against the max-flow oracle) and `tests/domain/enumerateDemo.test.ts`.
+
+**Extra hours chart.** For the chosen person, re-solve with +5, +10, +20, +40, +60, +80 h (placed in that person's full months). Only those points are solved; lines between them are drawn dashed and labeled not solved. Extra labor cost = hours × cost of an extra hour (`plan.extraHourCost`, placeholder $75/h, editable); net = added contribution − cost; break-even = added contribution ÷ hours. Checked by the cost and break-even test in `tests/models/enumerate.test.ts`.
+
 ## 2. Day schedule (MILP) · `schedule.ts`
 
 **D.** Who does each ready step (`w_je`), hours per person per day (`h_jet`), completion day (`c_jt`).

@@ -115,6 +115,13 @@ export const ASSUMPTIONS = {
   } as Sourced<number>,
 
   /* ---------- Money ---------- */
+  extraHourCost: {
+    value: 75,
+    label: "Cost of one extra hour of capacity",
+    unit: "$ per hour",
+    source: "placeholder",
+    note: "What it costs to add an hour through overtime, a contractor or a hire. Separate from each person's loaded hourly cost in Settings. Used only by the extra hours what-if; David enters the real figure on the Plan screen.",
+  } as Sourced<number>,
   overheadPerHour: {
     value: 40,
     label: "Overhead per working hour",

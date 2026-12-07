@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, who, what changed for users, and why. Link the decision in `docs/DECISIONS.md` when there is one.
 
+## 2026-12-07 · Dhiyanesh (Claude) · presentation visuals (Reid's requests)
+
+- **Bar chart of the three rules.** Recommended $149,474 vs first come $125,777 vs highest value per hour $119,054, from the same solver runs and constraints. The detailed table is one click away.
+- **How the plan was found.** Counts the possible combinations of the prospects still in play (77,760 in the demo), how many fit the team's hours (38,468, each checked one by one with an exact test), and how many branch-and-bound nodes the solver needed to prove the best (1, read from HiGHS's own log). A histogram of every fitting plan by value marks the recommended plan, the only one at the top, and where the two simple rules land. Why: shows the size of the choice and that the solver's answer is confirmed by brute force.
+- **Extra hours chart.** Pick a person; the plan is re-solved with +5, +10, +20, +40, +60 and +80 hours. Solved points are dots; the dashed line between them is not solved. The cost line uses a new editable **cost of an extra hour** (overtime, contractor or hire), separate from each person's loaded cost; it is labeled Illustrative ($75 placeholder) until the firm enters its own figure. The table shows added contribution, extra labor cost, net and break-even cost per hour. Example: Marcus +20 h adds $1,274; at $75/h it costs $1,500 (net −$226), break-even $64/h.
+- **Tests.** 7 new (combination counts by hand, Hall's condition, 80 random instances against the max-flow oracle, the demo best equals the solver's, solver node count, cost and break-even). Journey 47 of 47, including the whole workflow from intake to portal.
+
 ## 2026-12-06 · Dhiyanesh (Claude) · Reid's review: deadlines, Northgate, one demo date
 
 - **Real step deadlines in the demo.** Patel owner approval, Okafor technical review and Greenleaf owner approval now have deadlines inside the 10 day window (days 2, 3 and 4). Each one binds: the step finishes exactly on its due day. Before, every deadline fell after the window, so the schedule never tested one. Blocks show "due Thu" on the day a step with a deadline finishes.

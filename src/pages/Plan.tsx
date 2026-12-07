@@ -422,7 +422,7 @@ function EngagementPlan() {
         </div>
       </div>
       {run && !stale && run.status === "optimal" && view.plan.capacityMode === "qualified" && !view.plan.chargeLabor && (
-        <WhatIfPanel run={run} built={built} hash={hash} employees={view.employees} />
+        <WhatIfPanel run={run} built={built} hash={hash} employees={view.employees} extraHourCost={view.plan.extraHourCost} onExtraHourCost={(v) => editPlanSettings({ extraHourCost: v })} />
       )}
     </div>
   );
