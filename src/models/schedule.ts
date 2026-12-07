@@ -69,6 +69,8 @@ export interface ScheduleWeights {
   reassignment: number;
   costPerDollar: number;
   latePerDay: number;
+  /** Tiny tie-break: per hour, per day index. Prefers doing work earlier, which avoids slivers of a few minutes. */
+  earlyPerHourDay: number;
 }
 
 export const DEFAULT_WEIGHTS: ScheduleWeights = {
@@ -77,6 +79,7 @@ export const DEFAULT_WEIGHTS: ScheduleWeights = {
   reassignment: 25,
   costPerDollar: 0.05,
   latePerDay: 5000,
+  earlyPerHourDay: 0.01,
 };
 
 export interface TaskPlan {
@@ -220,7 +223,7 @@ function build(input: ScheduleInput, repair: boolean): Built {
         workByTaskDay.set(`${j}|${t}`, [...(workByTaskDay.get(`${j}|${t}`) ?? []), { v: hn, c: 1 }]);
         const key = `${e.id}|${t}`;
         capTerms.set(key, [...(capTerms.get(key) ?? []), { v: hn, c: 1 }]);
-        obj.push({ v: hn, c: W.costPerDollar * e.costPerHour });
+        obj.push({ v: hn, c: W.costPerDollar * e.costPerHour + W.earlyPerHourDay * t });
       }
     }
     cons.push({ name: `one${j}`, terms: assign, sense: "=", rhs: 1 });

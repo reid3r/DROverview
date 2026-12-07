@@ -5,9 +5,10 @@ Newest first. Each entry: date, who, what changed for users, and why. Link the d
 ## 2026-12-06 · Dhiyanesh (Claude) · plan comparisons and what-ifs
 
 - **Both simple rules side by side.** The Plan screen now shows the recommendation next to first come, first served and highest value per hour first, on the same hours and rules: $149,474 (12 prospects) vs $125,777 (8) vs $119,054 (6). Why: the course feedback asked us to show what the optimization adds over a simple rule.
-- **If things change.** Fourteen one-change tests, each solved again: extra hours for the busiest people (+1, +5, +10, +40 h, with their cost and the net), everyone with fewer hours, work taking longer, and fees after costs 20% lower or higher. It says what moves (added, dropped, new start month) and when committed work no longer fits. Why: a single dollars-per-hour figure would be wrong here; small additions often unlock nothing.
+- **If things change.** Fourteen one-change checks, each solved again: extra hours for the busiest people (+1, +5, +10, +40 h, with their cost and the net), everyone with fewer hours, work taking longer, and fees after costs 20% lower or higher. It says what moves (added, dropped, new start month) and when committed work no longer fits. Why: a single dollars-per-hour figure would be wrong here; small additions often unlock nothing.
 - **Hiring is labeled illustrative** until David confirms hire costs and demand.
-- **Tests.** 8 new (7 hand-solved what-if checks including a brute-force cross-check, 1 on the demo data). Browser journey 41 of 41.
+- **Schedule does work as early as it can.** A tiny tie-break removes 1-minute slivers (one demo step had 0.02 h on a day). It never changes who does a step.
+- **Tests.** 10 new (7 hand-solved what-if checks including a brute-force cross-check, 1 on the demo data, 2 on the schedule tie-break). Browser journey 41 of 41.
 
 ## 2026-12-06 · Dhiyanesh (Claude) · schedule redesign and audit
 

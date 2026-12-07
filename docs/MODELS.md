@@ -78,7 +78,7 @@ Checked by `tests/models/whatIf.test.ts` (hand solved: +1 h adds nothing, +5 h a
 
 **R.** None.
 
-**O.** One weighted sum (not a strict lexicographic order): hours carried past the horizon (1000 per hour), open step-days (10 per step per day), reassignments (25 each), labor dollars (0.05 per $). Deadlines are hard constraints, not weights. In a repair run a late day costs 5000. The weights make carry-over dominate everything else in practice, but this is a weighted model and is described that way.
+**O.** One weighted sum (not a strict lexicographic order): hours carried past the horizon (1000 per hour), open step-days (10 per step per day), reassignments (25 each), labor dollars (0.05 per $), and a tiny tie-break of 0.01 per hour per day index so work is done as early as possible (it removes slivers of a few minutes and is too small to change who does a step). Deadlines are hard constraints, not weights. In a repair run a late day costs 5000. The weights make carry-over dominate everything else in practice, but this is a weighted model and is described that way.
 
 **C.**
 - Daily net hours from `dailyCapacity`, the same `netHours` with the season factor, time off and the 15% buffer (the reserve is not scheduled; it is held for urgent work).

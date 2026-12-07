@@ -130,3 +130,33 @@ describe("schedule: exhaustive cross-check", () => {
     expect(got).toBe(best);
   });
 });
+
+describe("schedule: work is front-loaded, no slivers", () => {
+  it("a 6 h step with 5 h a day is split 5 then 1, not into an arbitrary sliver", async () => {
+    const input: ScheduleInput = {
+      days: ["d1", "d2", "d3"],
+      employees: [emp("A", ["prep"], [5, 5, 5])],
+      tasks: [
+        { id: "x", name: "Prepare", skill: "prep", hours: 6 },
+        { id: "y", name: "Small", skill: "prep", hours: 1 },
+      ],
+    };
+    const r = await solveSchedule(solver, input);
+    expect(r.status).toBe("optimal");
+    // Both finish as early as the hours allow: 7 h of work in 5 + 2.
+    expect(r.loadByEmployee[0].byDay).toEqual([5, 2, 0]);
+    for (const p of r.plans) for (const h of p.hoursByDay) expect(h === 0 || h >= 0.5).toBe(true);
+  });
+
+  it("the tie-break never overrides a cheaper qualified person", async () => {
+    const input: ScheduleInput = {
+      days: ["d1", "d2"],
+      employees: [emp("cheap", ["prep"], [0, 4], 40), emp("dear", ["prep"], [4, 4], 160)],
+      tasks: [{ id: "x", name: "Prepare", skill: "prep", hours: 3 }],
+    };
+    const r = await solveSchedule(solver, input);
+    // Waiting a day costs one open step-day (10); the dear person costs 0.05 × 120 × 3 = 18 more. Cheap wins, on day 2.
+    expect(r.plans[0].assignee).toBe("cheap");
+    expect(r.plans[0].hoursByDay).toEqual([0, 3]);
+  });
+});
